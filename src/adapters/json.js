@@ -1,5 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import { NotConnectedError } from '../errors.js';
 
 export class JsonAdapter {
   constructor(options = {}) {
@@ -24,7 +25,7 @@ export class JsonAdapter {
   }
 
   assertConnected() {
-    if (!this.connected) throw new Error('Database is not connected. Call connect() first.');
+    if (!this.connected) throw new NotConnectedError();
   }
 
   async persist() {
