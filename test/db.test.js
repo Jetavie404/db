@@ -128,3 +128,64 @@ test('special object-like keys are preserved safely', async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('atomic increments preserve concurrent updates across adapters', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-atomic-'));
+  try {
+    for (const adapter of ['memory', 'json', 'sqlite']) {
+      const db = new JetavieDB({
+        adapter,
+        path: adapter === 'json' ? join(dir, 'atomic.json') : join(dir, 'atomic.db')
+      });
+      await db.connect();
+      await Promise.all(Array.from({ length: 75 }, () => db.increment('counter')));
+      assert.equal(await db.get('counter'), 75, `${adapter} lost concurrent increments`);
+      await db.close();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('batch and transaction commit atomically or roll back completely', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-batch-'));
+  try {
+    for (const adapter of ['memory', 'json', 'sqlite']) {
+      const db = new JetavieDB({
+        adapter,
+        path: adapter === 'json' ? join(dir, 'batch.json') : join(dir, 'batch.db')
+      });
+      await db.connect();
+      const results = await db.batch([
+        { type: 'set', key: 'profile', value: { name: 'A' } },
+        { type: 'increment', key: 'visits', amount: 2 },
+        { type: 'update', key: 'profile', patch: { active: true } }
+      ]);
+      assert.deepEqual(results, [{ name: 'A' }, 2, { name: 'A', active: true }]);
+      assert.deepEqual(await db.get('profile'), { name: 'A', active: true });
+      assert.equal(await db.get('visits'), 2);
+
+      await assert.rejects(() => db.transaction([
+        { type: 'set', key: 'should-rollback', value: true },
+        { type: 'increment', key: 'profile', amount: 1 }
+      ]), /not a number/i);
+      assert.equal(await db.has('should-rollback'), false);
+      assert.deepEqual(await db.get('profile'), { name: 'A', active: true });
+      await db.close();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('batch validates all operations before changing data', async () => {
+  const db = new JetavieDB({ adapter: 'memory' });
+  await db.connect();
+  await assert.rejects(() => db.batch([
+    { type: 'set', key: 'valid', value: 1 },
+    { type: 'unknown', key: 'invalid' }
+  ]), /unsupported batch operation/i);
+  assert.equal(await db.has('valid'), false);
+  await assert.rejects(() => db.decrement('counter', -1), /non-negative/i);
+  await db.close();
+});
