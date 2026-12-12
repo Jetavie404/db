@@ -487,3 +487,52 @@ test('json persistence serializes concurrent writes and cleans unique temp files
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+
+test('concurrent connect calls share one initialization and close is repeatable', async () => {
+  let connects = 0;
+  let closes = 0;
+  const adapter = {
+    async connect() { connects++; await new Promise(resolve => setTimeout(resolve, 10)); },
+    async close() { closes++; },
+    async get() { return null; },
+    async set(_key, value) { return value; },
+    async has() { return false; },
+    async delete() { return false; },
+    async all() { return {}; },
+    async clear() {}
+  };
+  const db = new JetavieDB({ adapter });
+  const results = await Promise.all(Array.from({ length: 20 }, () => db.connect()));
+  assert.ok(results.every(result => result === db));
+  assert.equal(connects, 1);
+  await Promise.all(Array.from({ length: 10 }, () => db.close()));
+  assert.equal(closes, 1);
+  await assert.rejects(() => db.get('after-close'), error =>
+    error instanceof NotConnectedError && error.code === 'DB_NOT_CONNECTED'
+  );
+  await db.connect();
+  assert.equal(connects, 2);
+  await db.close();
+});
+
+test('failed adapter initialization is cleaned up and can be retried', async () => {
+  let attempts = 0;
+  let closes = 0;
+  const adapter = {
+    async connect() { attempts++; if (attempts === 1) throw new Error('init failed'); },
+    async close() { closes++; },
+    async get() { return null; },
+    async set(_key, value) { return value; },
+    async has() { return false; },
+    async delete() { return false; },
+    async all() { return {}; },
+    async clear() {}
+  };
+  const db = new JetavieDB({ adapter });
+  await assert.rejects(() => db.connect(), /init failed/);
+  assert.equal(closes, 1);
+  await db.connect();
+  assert.equal(attempts, 2);
+  await db.close();
+});
