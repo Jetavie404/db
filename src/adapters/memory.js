@@ -1,3 +1,5 @@
+import { NotConnectedError } from '../errors.js';
+
 export class MemoryAdapter {
   constructor() {
     this.store = new Map();
@@ -6,7 +8,7 @@ export class MemoryAdapter {
 
   async connect() { this.connected = true; return this; }
   assertConnected() {
-    if (!this.connected) throw new Error('Database is not connected. Call connect() first.');
+    if (!this.connected) throw new NotConnectedError();
   }
 
   readRow(key) {
