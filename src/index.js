@@ -49,18 +49,23 @@ export class JetavieDB {
   }
 
   assertConnected() {
-    if (!this.connected || (this.closing && this.operationContext.getStore() !== this)) throw new NotConnectedError();
+    const lease = this.operationContext.getStore();
+    const ownsActiveLease = lease?.database === this && lease.active;
+    if (!this.connected || (this.closing && !ownsActiveLease)) throw new NotConnectedError();
   }
 
   runOperation(operation) {
     // Nested public calls share the parent operation's lease (e.g. export -> all).
-    if (this.operationContext.getStore() === this) return operation();
+    const parentLease = this.operationContext.getStore();
+    if (parentLease?.database === this && parentLease.active) return operation();
     this.assertConnected();
     this.activeOperations++;
-    return this.operationContext.run(this, async () => {
+    const lease = { database: this, active: true };
+    return this.operationContext.run(lease, async () => {
       try {
         return await operation();
       } finally {
+        lease.active = false;
         this.activeOperations--;
         if (this.activeOperations === 0 && this.operationsDrained) {
           this.operationsDrained();
