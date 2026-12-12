@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path';
 export class JsonAdapter {
   constructor(options = {}) {
     this.path = resolve(options.path ?? './database/jetavie.json');
-    this.store = {};
+    this.store = Object.create(null);
     this.connected = false;
     this.writeQueue = Promise.resolve();
   }
@@ -17,7 +17,7 @@ export class JsonAdapter {
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
         throw new Error('JSON database root must be an object.');
       }
-      this.store = parsed;
+      this.store = Object.assign(Object.create(null), parsed);
     } catch (error) {
       if (error.code !== 'ENOENT') throw new Error(`Unable to read JSON database: ${error.message}`, { cause: error });
       await this.persist();
@@ -42,8 +42,8 @@ export class JsonAdapter {
 
   async get(key) {
     this.assertConnected();
+    if (!Object.hasOwn(this.store, key)) return null;
     const row = this.store[key];
-    if (!row) return null;
     if (row.expiresAt && row.expiresAt <= Date.now()) {
       delete this.store[key];
       await this.persist();
@@ -54,18 +54,18 @@ export class JsonAdapter {
 
   async set(key, value, options = {}) {
     this.assertConnected();
-    this.store[key] = {
-      value: structuredClone(value),
-      expiresAt: options.ttl ? Date.now() + options.ttl : null
-    };
+    Object.defineProperty(this.store, key, {
+      value: { value: structuredClone(value), expiresAt: options.ttl ? Date.now() + options.ttl : null },
+      enumerable: true, configurable: true, writable: true
+    });
     await this.persist();
     return value;
   }
 
   async has(key) {
     this.assertConnected();
+    if (!Object.hasOwn(this.store, key)) return false;
     const row = this.store[key];
-    if (!row) return false;
     if (row.expiresAt && row.expiresAt <= Date.now()) {
       delete this.store[key];
       await this.persist();
@@ -92,7 +92,9 @@ export class JsonAdapter {
         delete this.store[key];
         changed = true;
       } else {
-        result[key] = structuredClone(row.value);
+        Object.defineProperty(result, key, {
+          value: structuredClone(row.value), enumerable: true, configurable: true, writable: true
+        });
       }
     }
     if (changed) await this.persist();
