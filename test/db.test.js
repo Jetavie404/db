@@ -692,3 +692,19 @@ test('composite export keeps its nested reads inside the active operation lease'
   await closing;
   assert.equal(closes, 1);
 });
+
+test('TTL validation rejects expiry timestamps outside the safe integer range', async () => {
+  const db = new JetavieDB({ adapter: 'memory' });
+  await db.connect();
+  await assert.rejects(
+    () => db.set('overflow-ttl', 'value', { ttl: Number.MAX_SAFE_INTEGER }),
+    /TTL.*safe millisecond expiry timestamp/i
+  );
+  await assert.rejects(
+    () => db.batch([{ type: 'set', key: 'overflow-batch-ttl', value: true, options: { ttl: Number.MAX_VALUE } }]),
+    /TTL.*safe millisecond expiry timestamp/i
+  );
+  assert.equal(await db.has('overflow-ttl'), false);
+  assert.equal(await db.has('overflow-batch-ttl'), false);
+  await db.close();
+});
