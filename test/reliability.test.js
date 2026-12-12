@@ -60,7 +60,7 @@ test('custom adapter satisfies the required CRUD lifecycle contract', async () =
   const adapter = createCustomAdapter();
   const db = new JetavieDB({ adapter });
   await db.connect();
-  assert.equal(await db.set('users:1', { name: 'A' }), undefined === null ? null : { name: 'A' });
+  assert.deepEqual(await db.set('users:1', { name: 'A' }), { name: 'A' });
   assert.deepEqual(await db.get('users:1'), { name: 'A' });
   assert.equal(await db.has('users:1'), true);
   assert.deepEqual(await db.all('users:'), { 'users:1': { name: 'A' } });
