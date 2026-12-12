@@ -134,7 +134,7 @@ export class SQLiteAdapter {
 
   async clear(prefix = '') {
     this.assertConnected();
-    if (this.options.readonly) throw new Error('Database is read-only.');
+    if (this.options.readonly) throw new ReadOnlyError();
     if (!prefix) this.db.prepare('DELETE FROM jetavie_kv').run();
     else this.db.prepare('DELETE FROM jetavie_kv WHERE substr(key, 1, length(?)) = ?').run(prefix, prefix);
   }
