@@ -2,6 +2,7 @@ export declare class JetavieError extends Error { readonly code: string; }
 export declare class NotConnectedError extends JetavieError {}
 export declare class ReadOnlyError extends JetavieError {}
 export declare class UnsupportedOperationError extends JetavieError { readonly operation: string; }
+export declare class CorruptDatabaseError extends JetavieError {}
 
 export interface JetavieDBOptions {
   adapter?: 'sqlite' | 'json' | 'memory' | StorageAdapter;
