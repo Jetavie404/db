@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { JetavieDB, NotConnectedError, ReadOnlyError, UnsupportedOperationError, CorruptDatabaseError } from '../src/index.js';
+import { JetavieDB, JsonAdapter, NotConnectedError, ReadOnlyError, UnsupportedOperationError, CorruptDatabaseError } from '../src/index.js';
 
 test('memory adapter supports core operations and collections', async () => {
   const db = new JetavieDB({ adapter: 'memory' });
@@ -707,4 +707,32 @@ test('TTL validation rejects expiry timestamps outside the safe integer range', 
   assert.equal(await db.has('overflow-ttl'), false);
   assert.equal(await db.has('overflow-batch-ttl'), false);
   await db.close();
+});
+
+test('JSON persistence failure rolls back memory state and keeps the write queue usable', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-json-write-failure-'));
+  const path = join(dir, 'data.json');
+  try {
+    const adapter = new JsonAdapter({ path });
+    const db = new JetavieDB({ adapter });
+    await db.connect();
+
+    const persist = adapter.persist.bind(adapter);
+    adapter.persist = async () => { throw new Error('simulated disk write failure'); };
+
+    await assert.rejects(() => db.set('not-committed', { value: 1 }), /simulated disk write failure/);
+    assert.equal(await db.get('not-committed'), null);
+
+    adapter.persist = persist;
+    await db.set('committed', { value: 2 });
+    await db.close();
+
+    const reopened = new JetavieDB({ adapter: 'json', path });
+    await reopened.connect();
+    assert.equal(await reopened.get('not-committed'), null);
+    assert.deepEqual(await reopened.get('committed'), { value: 2 });
+    await reopened.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
