@@ -795,6 +795,11 @@ test('SQLite busy timeout is honored when another connection holds a write lock'
       error => error && error.code === 'SQLITE_BUSY'
     );
     assert.ok(Date.now() - started >= 40, 'SQLite should wait close to the configured busy timeout');
+
+    // Release the external write lock before verifying persisted state; reads
+    // can also be blocked by SQLite's lock depending on journal state.
+    lock.exec('ROLLBACK');
+    assert.equal(lock.inTransaction, false);
     assert.equal(await first.get('blocked'), null);
   } finally {
     if (lock?.inTransaction) lock.exec('ROLLBACK');
