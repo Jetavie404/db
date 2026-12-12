@@ -28,7 +28,8 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 - [x] SQLite WAL, busy timeout, dan immediate transaction untuk batch.
 - [x] JSON batch queue, temporary file replacement, dan isolasi pembacaan dalam satu adapter instance.
 - [ ] JSON recovery, fsync strategy, dan file locking lintas proses (atau tegaskan batas single-process).
-- [ ] Backup dan restore API yang aman.
+- [x] SQLite online backup API dengan snapshot file penuh dan pengujian restore melalui koneksi baru.
+- [ ] Restore helper terkelola dengan prosedur aman saat koneksi aktif.
 - [x] Portable export/import dengan validasi snapshot dan format version (data live; TTL tidak dipertahankan).
 - [ ] Schema versioning dan migrations.
 - [x] Error classes stabil untuk lifecycle, read-only, dan unsupported atomic batch dengan error code terdokumentasi.
