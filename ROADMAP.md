@@ -27,6 +27,7 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 
 ## Phase 3 — Reliability & Data Safety
 - [x] SQLite WAL, busy timeout, dan immediate transaction untuk batch.
+- [x] Validasi opsi busy timeout dan uji lock contention hingga `SQLITE_BUSY` sesuai timeout.
 - [x] JSON batch queue, temporary file replacement, dan isolasi pembacaan dalam satu adapter instance.
 - [ ] JSON recovery dan file locking lintas proses.
 - [x] JSON write menggunakan temporary file unik, file fsync, atomic rename, dan cleanup saat gagal (single-instance queue; directory fsync belum dijamin).
@@ -38,7 +39,8 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 - [x] Uji simulated JSON persistence failure, rollback state, dan pemulihan write queue.
 - [x] Deteksi nilai SQLite rusak dan expiry metadata tidak valid dengan `DB_CORRUPT_DATABASE`.
 - [x] Validasi expiry metadata JSON sebagai integer milidetik positif yang aman; record rusak ditolak saat connect.
-- [ ] Uji crash/reopen, disk full, permission error, dan SQLite busy.
+- [x] Uji SQLite busy timeout dan retry connect setelah inisialisasi gagal.
+- [ ] Uji crash/reopen JSON, disk full, dan permission error.
 - [ ] Audit keamanan path, key, serialisasi, dan data corruption.
 
 ## Phase 4 — Adapter & Compatibility
@@ -48,7 +50,8 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 - [x] Uji SQLite file-based dan concurrent connection.
 - [x] Tambahkan cakupan SQLite in-memory dan deteksi nilai SQLite yang korup dengan typed error.
 - [x] Cegah beberapa connect() membuat inisialisasi adapter ganda setelah close() yang sedang berjalan.
-- [ ] Tambahkan pengujian permission, disk penuh, dan kegagalan inisialisasi SQLite.
+- [x] Uji kegagalan inisialisasi SQLite `fileMustExist` dan retry setelah file tersedia.
+- [ ] Tambahkan pengujian permission dan disk penuh (butuh environment filesystem khusus).
 - [x] Uji JSON TTL persistence setelah close/reconnect; pengujian recovery file dan file locking lintas proses masih terbuka.
 - [ ] Tentukan dukungan Node.js LTS dan native dependency support matrix.
 - [ ] Evaluasi CommonJS hanya bila tidak mengorbankan ESM API.
