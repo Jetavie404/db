@@ -309,3 +309,35 @@ test('delete returns false for expired values consistently across adapters', asy
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+
+test('versioned export and import support merge and replace modes', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-export-import-'));
+  try {
+    for (const adapter of ['memory', 'json', 'sqlite']) {
+      const path = join(dir, `${adapter}.db`);
+      const source = new JetavieDB({ adapter, path });
+      const target = new JetavieDB({ adapter, path: join(dir, `target-${adapter}.db`) });
+      await Promise.all([source.connect(), target.connect()]);
+      await source.set('users:1', { name: 'A' });
+      await source.set('__proto__', { safe: true });
+      const snapshot = await source.export();
+      assert.equal(snapshot.format, '@jetavie/db');
+      assert.equal(snapshot.version, 1);
+      await target.set('keep', true);
+      await target.import(snapshot);
+      assert.deepEqual(await target.get('users:1'), { name: 'A' });
+      assert.equal(await target.get('keep'), true);
+      await target.set('remove-me', true);
+      const result = await target.import(snapshot, { mode: 'replace' });
+      assert.deepEqual(result, { imported: 2, deleted: 2 });
+      assert.equal(await target.has('keep'), false);
+      assert.deepEqual(await target.get('__proto__'), { safe: true });
+      await assert.rejects(() => target.import({ format: '@jetavie/db', version: 99, data: {} }), /unsupported/i);
+      await assert.rejects(() => target.import({ format: '@jetavie/db', version: 1, data: { bad: undefined } }), /JSON-serializable/i);
+      await Promise.all([source.close(), target.close()]);
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
