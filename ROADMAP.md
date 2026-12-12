@@ -31,7 +31,7 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 - [ ] Backup dan restore API yang aman.
 - [x] Portable export/import dengan validasi snapshot dan format version (data live; TTL tidak dipertahankan).
 - [ ] Schema versioning dan migrations.
-- [ ] Error classes stabil dengan error code yang terdokumentasi.
+- [x] Error classes stabil untuk lifecycle, read-only, dan unsupported atomic batch dengan error code terdokumentasi.
 - [ ] Uji crash/reopen, file corrupt, disk full, permission error, dan SQLite busy.
 - [ ] Audit keamanan path, key, serialisasi, dan data corruption.
 
