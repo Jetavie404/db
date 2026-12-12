@@ -1,5 +1,6 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, rename, rm } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { CorruptDatabaseError, NotConnectedError } from '../errors.js';
 import { assertJsonValue } from '../utils.js';
 
@@ -50,10 +51,20 @@ export class JsonAdapter {
   }
 
   async persist() {
-    const temporary = `${this.path}.tmp`;
+    const temporary = `${this.path}.${process.pid}.${randomUUID()} .tmp`.replace(' .tmp', '.tmp');
     const payload = JSON.stringify(this.store, null, 2);
-    await writeFile(temporary, payload, 'utf8');
-    await rename(temporary, this.path);
+    let handle;
+    try {
+      handle = await open(temporary, 'wx', 0o600);
+      await handle.writeFile(payload, 'utf8');
+      await handle.sync();
+      await handle.close();
+      handle = null;
+      await rename(temporary, this.path);
+    } finally {
+      if (handle) await handle.close().catch(() => {});
+      await rm(temporary, { force: true }).catch(() => {});
+    }
   }
 
   readRow(key) {
