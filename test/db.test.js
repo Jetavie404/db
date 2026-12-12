@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { JetavieDB, NotConnectedError, ReadOnlyError, UnsupportedOperationError, CorruptDatabaseError } from '../src/index.js';
@@ -458,6 +458,31 @@ test('online backup is explicitly unsupported by non-SQLite adapters', async () 
       );
       await db.close();
     }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+
+test('json persistence serializes concurrent writes and cleans unique temp files', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-json-durable-'));
+  const path = join(dir, 'database.json');
+  try {
+    const db = new JetavieDB({ adapter: 'json', path });
+    await db.connect();
+    await Promise.all(Array.from({ length: 40 }, (_, index) =>
+      db.set(`concurrent:${index}`, { index })
+    ));
+    const values = await db.all('concurrent:');
+    assert.equal(Object.keys(values).length, 40);
+    const files = await readdir(dir);
+    assert.deepEqual(files.filter(name => name.endsWith('.tmp')), []);
+    await db.close();
+
+    const reopened = new JetavieDB({ adapter: 'json', path });
+    await reopened.connect();
+    assert.equal(Object.keys(await reopened.all('concurrent:')).length, 40);
+    await reopened.close();
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
