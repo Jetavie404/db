@@ -190,3 +190,41 @@ test('batch validates all operations before changing data', async () => {
   await assert.rejects(() => db.decrement('counter', -1), /non-negative/i);
   await db.close();
 });
+
+test('sqlite atomic increments work across separate connections', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-multi-'));
+  const path = join(dir, 'shared.db');
+  const first = new JetavieDB({ path });
+  const second = new JetavieDB({ path });
+  try {
+    await Promise.all([first.connect(), second.connect()]);
+    await Promise.all(Array.from({ length: 100 }, (_, index) =>
+      (index % 2 ? first : second).increment('shared-counter')
+    ));
+    assert.equal(await first.get('shared-counter'), 100);
+  } finally {
+    await Promise.all([first.close(), second.close()]);
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('sqlite readonly mode allows reads and rejects mutations', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-readonly-'));
+  const path = join(dir, 'readonly.db');
+  try {
+    const writable = new JetavieDB({ path });
+    await writable.connect();
+    await writable.set('config', { enabled: true });
+    await writable.close();
+
+    const readonly = new JetavieDB({ path, readonly: true, fileMustExist: true });
+    await readonly.connect();
+    assert.deepEqual(await readonly.get('config'), { enabled: true });
+    await assert.rejects(() => readonly.set('config', { enabled: false }), /read-only/i);
+    await assert.rejects(() => readonly.delete('config'), /read-only/i);
+    await assert.rejects(() => readonly.clear(), /read-only/i);
+    await readonly.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
