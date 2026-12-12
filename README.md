@@ -1,102 +1,226 @@
-# Jetavie DB Roadmap
+# @jetavie/db
 
-Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah implementasi, dokumentasi, dan pengujiannya tersedia.
+Database key-value ringan untuk aplikasi Node.js dan bot. Satu API, tiga adapter: SQLite untuk penyimpanan persisten, JSON untuk kebutuhan sederhana, dan Memory untuk testing atau data sementara.
 
-## Phase 1 — Core Foundation
-- [x] Local-first API: connect, close, get, set, has, delete, update, all, clear.
-- [x] SQLite sebagai adapter persistent utama.
-- [x] JSON adapter untuk kebutuhan ringan.
-- [x] Memory adapter untuk test dan data sementara.
-- [x] Validasi key, TTL, dan nilai JSON-compatible.
-- [x] TypeScript declarations dasar.
-- [ ] Audit lifecycle: reconnect, close berulang, error saat connect, dan penggunaan setelah close.
-- [ ] Full CI matrix Node.js 20/22/24 hijau pada commit terbaru.
+> Status: pengembangan aktif. API masih berada di versi `0.x`; lakukan pengujian sebelum digunakan untuk data produksi penting.
 
-## Phase 2 — Data Operations
-- [x] Collection API dan namespace key.
-- [x] Increment/decrement dengan operasi atomik pada SQLite.
-- [x] Atomic update dan operation-list transaction.
-- [x] Batch operations: set, delete, increment, decrement, update.
-- [x] Rollback batch ketika salah satu operasi gagal.
-- [x] TTL dan expiry handling.
-- [ ] Push, pull, dan operasi array dengan semantics yang jelas.
-- [ ] Query/filter/find dengan batasan performa terdokumentasi.
-- [ ] Pagination dan sorting.
-- [ ] Conditional update / compare-and-set.
+## Fitur
 
-## Phase 3 — Reliability & Data Safety
-- [x] SQLite WAL, busy timeout, dan immediate transaction untuk batch.
-- [x] JSON batch queue, temporary file replacement, dan isolasi pembacaan dalam satu adapter instance.
-- [ ] JSON recovery, fsync strategy, dan file locking lintas proses (atau tegaskan batas single-process).
-- [ ] Backup dan restore API yang aman.
-- [ ] Export/import dengan validasi dan format version.
-- [ ] Schema versioning dan migrations.
-- [ ] Error classes stabil dengan error code yang terdokumentasi.
-- [ ] Uji crash/reopen, file corrupt, disk full, permission error, dan SQLite busy.
-- [ ] Audit keamanan path, key, serialisasi, dan data corruption.
+- API async yang konsisten: `get`, `set`, `has`, `delete`, `update`, `increment`, `decrement`.
+- Adapter SQLite, JSON, dan Memory.
+- TTL dalam milidetik.
+- Collection berbasis prefix.
+- Batch dan operation-list transaction dengan rollback atomik pada adapter bawaan.
+- Export/import snapshot versi 1.
+- Validasi key dan nilai JSON-compatible.
+- ESM dan TypeScript declarations.
+- SQLite menggunakan WAL, foreign keys, dan busy timeout.
 
-## Phase 4 — Adapter & Compatibility
-- [ ] Dokumentasikan kontrak custom adapter dan uji adapter conformance.
-- [ ] Audit read-only mode untuk semua operasi mutasi.
-- [ ] Uji SQLite in-memory, file-based, dan concurrent connection.
-- [ ] Uji JSON file compatibility dan recovery.
-- [ ] Tentukan dukungan Node.js LTS dan native dependency support matrix.
-- [ ] Evaluasi CommonJS hanya bila tidak mengorbankan ESM API.
+## Instalasi
 
-## Phase 5 — Bot Integrations
-- [ ] Contoh integrasi Telegram Bot API.
-- [ ] Contoh integrasi WhatsApp dengan Baileys.
-- [ ] Helper penyimpanan user, group, chat, premium, dan limit.
-- [ ] Contoh multi-bot dengan database terpisah.
-- [ ] Dokumentasi VPS, Docker, dan hosting dengan persistent disk.
-- [ ] Panduan backup database bot dan graceful shutdown.
+Memerlukan Node.js 20 atau lebih baru.
 
-## Phase 6 — Developer Experience
-- [ ] README final dan API reference lengkap.
-- [ ] TypeScript generics dan compile-time tests.
-- [ ] Contoh project runnable.
-- [ ] Bot tester / CLI untuk memeriksa adapter dan database.
-- [ ] Debug logging opsional dan hooks.
-- [ ] Benchmark realistis untuk SQLite, JSON, dan Memory.
-- [ ] Package contents audit dan `npm pack` test.
-- [ ] Reproducible install dengan lockfile untuk development/CI.
-- [ ] Changelog dan migration guide.
+```bash
+npm install @jetavie/db
+```
 
-## Phase 7 — Release 1.0.0
-- [ ] Seluruh critical/high priority issue ditutup.
-- [ ] Semua adapter lulus contract test yang sama.
-- [ ] Seluruh CI matrix Node.js yang didukung hijau dari commit final.
-- [ ] Unit, integration, regression, concurrency, and failure-path tests memadai.
-- [ ] TypeScript declarations cocok dengan runtime API.
-- [ ] README, API docs, examples, and limitations lengkap.
-- [ ] Clean install dan package smoke test berhasil dari hasil `npm pack`.
-- [ ] Tidak ada API publik penting yang berubah tanpa migration note.
-- [ ] Version, changelog, license, npm metadata, dan release workflow diaudit.
-- [ ] Uji penggunaan nyata pada bot Telegram dan WhatsApp sebelum tag v1.0.0.
+SQLite menggunakan native dependency `better-sqlite3`. Pastikan environment memiliki binary prebuild yang cocok atau toolchain untuk membangunnya.
 
-## Prinsip stabilitas
-- SQLite adalah rekomendasi untuk aplikasi persisten dan akses multi-connection/process.
-- JSON dan Memory hanya menjanjikan atomicity dalam satu adapter instance; jangan klaim multi-process safety.
-- Jangan menandai fitur selesai hanya karena kodenya ada; test dan dokumentasi wajib ada.
-- Hindari breaking change setelah API v1.0.0 dirilis.
-- Jangan merilis v1.0.0 hanya karena semua fitur sudah dibuat. Release harus melewati seluruh quality gate di atas.
+## Mulai cepat
 
+```js
+import JetavieDB from '@jetavie/db';
 
-**TTL behavior:** Expired values are treated as absent by `get()`, `has()`, and `delete()`. Deleting an expired key returns `false`, consistently across adapters. Expired rows may be physically cleaned up during later reads or scans.
+const db = new JetavieDB({
+  adapter: 'sqlite',
+  path: './database/app.db'
+});
 
+await db.connect();
 
-## Export & Import
+await db.set('user:1001', {
+  name: 'Kaishi',
+  level: 5
+});
 
-Create a portable, versioned snapshot of the current live key/value data:
+const user = await db.get('user:1001');
+console.log(user);
+
+await db.close();
+```
+
+Panggil `connect()` sebelum operasi database dan `close()` saat aplikasi berhenti. `connect()` dan `close()` aman dipanggil berulang secara berurutan.
+
+## Adapter
+
+### SQLite (default)
+
+```js
+const db = new JetavieDB({
+  adapter: 'sqlite',
+  path: './database/app.db',
+  timeout: 5000
+});
+```
+
+SQLite adalah pilihan utama untuk data persisten. Adapter mengaktifkan WAL dan foreign keys pada mode tulis. Opsi `readonly: true` membuka database hanya-baca; `fileMustExist: true` mencegah pembuatan file baru. Kedua opsi tersebut hanya berlaku untuk SQLite.
+
+### JSON
+
+```js
+const db = new JetavieDB({
+  adapter: 'json',
+  path: './database/data.json'
+});
+```
+
+Penulisan diserialisasi melalui antrean dan file ditulis melalui temporary file lalu rename. Jaminan antrean ini berlaku dalam satu instance adapter; jangan gunakan beberapa proses/instance yang menulis file yang sama secara bersamaan.
+
+### Memory
+
+```js
+const db = new JetavieDB({ adapter: 'memory' });
+```
+
+Data hanya hidup di memori proses dan hilang ketika proses berakhir. Cocok untuk test dan data sementara.
+
+## API
+
+### `set(key, value, options?)`
+
+Menyimpan nilai JSON-compatible. Opsi TTL menggunakan milidetik.
+
+```js
+await db.set('session:abc', { userId: '1001' }, { ttl: 60_000 });
+```
+
+### `get(key)`, `has(key)`, `delete(key)`
+
+```js
+const value = await db.get('session:abc'); // null jika tidak ada/kedaluwarsa
+const exists = await db.has('session:abc');
+const deleted = await db.delete('session:abc'); // boolean
+```
+
+Nilai yang kedaluwarsa dianggap tidak ada. Menghapus key yang sudah kedaluwarsa menghasilkan `false`. Entry kedaluwarsa dapat dibersihkan secara fisik saat pembacaan atau pemindaian berikutnya.
+
+### `update(key, patch)`
+
+Melakukan shallow merge terhadap object yang tersimpan. Jika nilai sebelumnya bukan object biasa, patch menjadi object baru.
+
+```js
+await db.set('profile:1', { name: 'A', score: 10 });
+await db.update('profile:1', { score: 11 });
+```
+
+### `increment(key, amount?)` dan `decrement(key, amount?)`
+
+Mengubah nilai numerik. Nilai yang belum ada dianggap `0`.
+
+```js
+await db.increment('counter', 1);
+await db.decrement('counter', 2);
+```
+
+### `all(prefix?)` dan `clear(prefix?)`
+
+```js
+const everything = await db.all();
+const users = await db.all('user:');
+await db.clear('session:'); // hapus hanya key dengan prefix session:
+```
+
+### Collections
+
+Collection menambahkan prefix `<nama>:` secara otomatis.
+
+```js
+const users = db.collection('users');
+await users.set('1001', { name: 'Example' });
+console.log(await users.get('1001'));
+console.log(await users.all()); // key ditampilkan tanpa prefix collection
+await users.clear();
+```
+
+Collection menyediakan `get`, `set`, `has`, `delete`, `update`, `increment`, `decrement`, `batch`, `transaction`, `all`, dan `clear`.
+
+### Batch dan transaction
+
+Keduanya menerima daftar operasi, bukan callback async. Operasi yang didukung: `set`, `delete`, `increment`, `decrement`, dan `update`.
+
+```js
+await db.batch([
+  { type: 'set', key: 'coins:1', value: 100 },
+  { type: 'increment', key: 'coins:1', amount: 25 },
+  { type: 'update', key: 'user:1', patch: { active: true } }
+]);
+
+// transaction() adalah alias operation-list batch.
+await db.transaction([
+  { type: 'decrement', key: 'coins:1', amount: 10 },
+  { type: 'set', key: 'logs:last', value: 'purchase' }
+]);
+```
+
+Adapter bawaan menjalankan batch secara atomik dan mengembalikan hasil tiap operasi sesuai urutannya. Jika operasi gagal, perubahan dalam batch dibatalkan. Custom adapter harus menyediakan `batch()` untuk mendukung fitur ini.
+
+### Export dan import
 
 ```js
 const snapshot = await db.export();
-await db.close();
 
-// On another database instance:
-await target.connect();
-await target.import(snapshot); // merge (default)
-await target.import(snapshot, { mode: 'replace' }); // replace existing keys
+await anotherDb.connect();
+await anotherDb.import(snapshot); // merge (default)
+await anotherDb.import(snapshot, { mode: 'replace' });
 ```
 
-Snapshots use the `@jetavie/db` format, version `1`. Import validates the complete snapshot before writing. The import is applied as one adapter batch; adapters without atomic batch support reject the operation. Export includes live values only: expired entries are omitted and remaining TTL durations are not preserved. Use SQLite's native backup tooling for a full database-file backup, including database-level metadata.
+Snapshot memakai format `@jetavie/db`, versi `1`. Import memvalidasi data sebelum menulis dan menerapkan operasi melalui satu batch. Mode `merge` mempertahankan key yang tidak ada di snapshot; mode `replace` menghapus key lama yang tidak ada di snapshot.
+
+Snapshot hanya berisi data yang masih aktif. Entry kedaluwarsa tidak disertakan dan sisa durasi TTL tidak dipertahankan. Ini bukan backup file SQLite secara penuh.
+
+## Lifecycle
+
+```js
+await db.connect();
+
+try {
+  // operasi database
+} finally {
+  await db.close();
+}
+```
+
+Pastikan aplikasi memanggil `close()` saat shutdown agar koneksi SQLite dan antrean penulisan JSON ditutup dengan benar.
+
+## TypeScript
+
+Package menyertakan deklarasi TypeScript melalui `src/index.d.ts`.
+
+```ts
+import JetavieDB from '@jetavie/db';
+
+const db = new JetavieDB({ adapter: 'sqlite' });
+await db.connect();
+
+const count = await db.increment('visits');
+await db.close();
+```
+
+## Custom adapter
+
+Anda dapat memberikan object adapter melalui opsi `adapter`. Adapter minimal harus mengimplementasikan `connect`, `get`, `set`, `has`, `delete`, `all`, `clear`, dan `close`. Method `batch` diperlukan untuk `batch`, `transaction`, dan `import`; tanpa method tersebut operasi atomik ditolak. Method `update` dan `increment` opsional, tetapi fallback di level API berupa read-modify-write dan tidak menjamin atomicity untuk implementasi custom yang concurrent.
+
+## Development
+
+```bash
+git clone https://github.com/Jetavie404/db.git
+cd db
+npm install
+npm test
+```
+
+Lihat [ROADMAP.md](./ROADMAP.md) untuk rencana pengembangan dan quality gate sebelum rilis 1.0.0.
+
+## License
+
+MIT
