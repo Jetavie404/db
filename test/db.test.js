@@ -736,3 +736,10 @@ test('JSON persistence failure rolls back memory state and keeps the write queue
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('custom adapters are validated against the required adapter contract', () => {
+  assert.throws(
+    () => new JetavieDB({ adapter: { connect() {}, get() {} } }),
+    /custom adapter is missing required methods: set, has, delete, all, clear, close/i
+  );
+});
