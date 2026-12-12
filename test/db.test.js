@@ -225,7 +225,7 @@ test('sqlite readonly mode allows reads and rejects mutations', async () => {
     await assert.rejects(() => readonly.update('config', { enabled: false }), /read-only/i);
     await assert.rejects(() => readonly.increment('counter'), /read-only/i);
     await assert.rejects(() => readonly.batch([{ type: 'set', key: 'blocked', value: true }]), /read-only/i);
-    await assert.rejects(() => readonly.clear(), /read-only/i);
+    await assert.rejects(() => readonly.clear(), error => error instanceof ReadOnlyError && error.code === 'DB_READ_ONLY');
     await readonly.close();
   } finally {
     await rm(dir, { recursive: true, force: true });
