@@ -781,7 +781,10 @@ test('SQLite busy timeout is honored when another connection holds a write lock'
   const second = new JetavieDB({ path, timeout: 60 });
   let lock;
   try {
-    await Promise.all([first.connect(), second.connect()]);
+    // Initialize connections sequentially so the test measures the configured
+    // write-lock timeout, not contention while both connections enable WAL.
+    await first.connect();
+    await second.connect();
     await first.set('ready', true);
     lock = new Database(path, { timeout: 60 });
     lock.exec('BEGIN IMMEDIATE');
