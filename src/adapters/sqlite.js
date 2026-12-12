@@ -34,7 +34,7 @@ export class SQLiteAdapter {
   }
 
   assertConnected() {
-    if (!this.db) throw new Error('Database is not connected. Call connect() first.');
+    if (!this.db) throw new NotConnectedError();
   }
 
   readRow(key) {
@@ -83,7 +83,7 @@ export class SQLiteAdapter {
 
   async batch(operations) {
     this.assertConnected();
-    if (this.options.readonly) throw new Error('Database is read-only.');
+    if (this.options.readonly) throw new ReadOnlyError();
     const execute = this.db.transaction(items => items.map(operation => {
       const current = this.readRow(operation.key);
       if (operation.type === 'set') {
