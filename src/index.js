@@ -120,6 +120,14 @@ export class JetavieDB {
     return this.batch(operations);
   }
 
+  async backup(destination, options = {}) {
+    this.assertConnected();
+    if (typeof this.adapter.backup !== 'function') {
+      throw new UnsupportedOperationError('SQLite online backup');
+    }
+    return this.adapter.backup(destination, options);
+  }
+
   async export() {
     this.assertConnected();
     return {
