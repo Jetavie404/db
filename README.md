@@ -83,3 +83,20 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 
 
 **TTL behavior:** Expired values are treated as absent by `get()`, `has()`, and `delete()`. Deleting an expired key returns `false`, consistently across adapters. Expired rows may be physically cleaned up during later reads or scans.
+
+
+## Export & Import
+
+Create a portable, versioned snapshot of the current live key/value data:
+
+```js
+const snapshot = await db.export();
+await db.close();
+
+// On another database instance:
+await target.connect();
+await target.import(snapshot); // merge (default)
+await target.import(snapshot, { mode: 'replace' }); // replace existing keys
+```
+
+Snapshots use the `@jetavie/db` format, version `1`. Import validates the complete snapshot before writing. The import is applied as one adapter batch; adapters without atomic batch support reject the operation. Export includes live values only: expired entries are omitted and remaining TTL durations are not preserved. Use SQLite's native backup tooling for a full database-file backup, including database-level metadata.
