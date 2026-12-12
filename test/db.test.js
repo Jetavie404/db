@@ -16,7 +16,7 @@ test('memory adapter supports core operations and collections', async () => {
   assert.equal(await db.decrement('counter', 2), -1);
   const users = db.collection('users');
   await users.set('2', { name: 'Another' });
-  assert.deepEqual(await users.all(), { '2': { name: 'Another' } });
+  assert.deepEqual(await users.all(), { '1': { name: 'Test', limit: 20 }, '2': { name: 'Another' } });
   assert.throws(() => users.get(''), /key/i);
   assert.equal(await db.delete('users:1'), true);
   await db.close();
@@ -86,7 +86,7 @@ test('database validates keys, portable JSON values, and TTL options', async () 
   await assert.rejects(() => db.set('x', { date: new Date() }), /plain object/i);
   await assert.rejects(() => db.set('x', 1, { ttl: 0 }), /TTL/i);
   await assert.rejects(() => db.update('x', new Date()), /plain object/i);
-  await assert.rejects(() => db.collection('users').get(''), /key/i);
+  assert.throws(() => db.collection('users').get(''), /key/i);
   await db.close();
 });
 
