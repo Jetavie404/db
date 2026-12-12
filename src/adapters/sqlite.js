@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 import { mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import { NotConnectedError, ReadOnlyError } from '../errors.js';
 
 export class SQLiteAdapter {
   constructor(options = {}) {
