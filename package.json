@@ -1,0 +1,42 @@
+{
+  "name": "@jetavie/db",
+  "version": "0.1.0",
+  "description": "Local-first database toolkit for Node.js applications and bots.",
+  "type": "module",
+  "main": "./src/index.js",
+  "module": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js"
+    }
+  },
+  "files": [
+    "src",
+    "README.md",
+    "ROADMAP.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test",
+    "test:watch": "node --test --watch"
+  },
+  "keywords": [
+    "jetavie",
+    "database",
+    "sqlite",
+    "json",
+    "telegram",
+    "whatsapp",
+    "baileys",
+    "local-first"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "better-sqlite3": "^12.4.1"
+  }
+}
