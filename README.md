@@ -83,7 +83,7 @@ Memory data is lost when the process exits. JSON is intended for lightweight wor
 | --- | --- |
 | `connect()` | Open and initialize the database |
 | `get(key)` | Get a value; returns `null` when missing or expired |
-| `set(key, value, options?)` | Store a JSON-serializable value |
+| `set(key, value, options?)` | Store a JSON-compatible value |
 | `has(key)` | Check whether a non-expired key exists |
 | `delete(key)` | Delete a key |
 | `update(key, patch)` | Shallow-merge an object into the existing object |
@@ -96,11 +96,13 @@ Memory data is lost when the process exits. JSON is intended for lightweight wor
 
 ### TTL
 
-TTL is specified in milliseconds.
+TTL is specified in milliseconds and must be greater than zero.
 
 ```js
 await db.set('cache:weather', { temperature: 28 }, { ttl: 60_000 });
 ```
+
+Expired values are treated as missing by `get()` and `has()`. Expired records are cleaned when accessed or scanned.
 
 ### Collections
 
@@ -110,9 +112,12 @@ const users = db.collection('users');
 await users.set('628123456789', { premium: true, limit: 100 });
 const user = await users.get('628123456789');
 await users.update('628123456789', { limit: 200 });
+
+console.log(await users.all());
+// { '628123456789': { premium: true, limit: 200 } }
 ```
 
-Collections namespace keys using the `name:` prefix.
+Collections namespace keys internally using the `name:` prefix. Their `all()` method returns IDs without the collection prefix.
 
 ## Telegram and WhatsApp bot usage
 
@@ -129,7 +134,7 @@ For Baileys, use the WhatsApp JID as a key. For Telegram, use the numeric Telegr
 
 ## Important notes
 
-- Values must be JSON-serializable. `undefined`, functions, BigInt, circular references, and class instances are not supported as portable database values.
+- Values must be JSON-compatible: strings, finite numbers, booleans, null, arrays, and plain objects. Functions, `undefined`, BigInt, circular references, sparse arrays, and class instances are rejected.
 - `update()` is a shallow merge, not a deep merge.
 - `increment()` and `update()` are not yet exposed as cross-process atomic operations. Avoid relying on them for concurrent multi-process writes.
 - SQLite uses WAL mode for writable databases. Keep the database file on a local persistent filesystem.
