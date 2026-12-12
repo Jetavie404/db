@@ -59,14 +59,14 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 
 ## Phase 6 — Developer Experience
 - [ ] README final dan API reference lengkap.
-- [ ] TypeScript generics dan compile-time tests.
+- [x] TypeScript public API compile-time checks dijalankan di CI dengan TypeScript strict mode.
 - [ ] Contoh project runnable.
 - [ ] Bot tester / CLI untuk memeriksa adapter dan database.
 - [ ] Debug logging opsional dan hooks.
 - [ ] Benchmark realistis untuk SQLite, JSON, dan Memory.
-- [ ] Package contents audit dan `npm pack` test.
+- [x] Package contents audit, `npm pack --dry-run`, clean install tarball, dan runtime smoke test di CI.
 - [x] Tambahkan package self-reference smoke test untuk public entry point.
-- [ ] Reproducible install dengan lockfile untuk development/CI.
+- [ ] Reproducible install dengan package-lock dan `npm ci` untuk development/CI.
 - [ ] Changelog dan migration guide.
 
 ## Phase 7 — Release 1.0.0
