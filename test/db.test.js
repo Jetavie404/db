@@ -288,3 +288,24 @@ test('SQLite-only options are rejected by JSON and Memory adapters', () => {
     );
   }
 });
+
+
+test('delete returns false for expired values consistently across adapters', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-expired-delete-'));
+  try {
+    for (const adapter of ['memory', 'json', 'sqlite']) {
+      const db = new JetavieDB({
+        adapter,
+        path: adapter === 'json' ? join(dir, 'expired.json') : join(dir, 'expired.db')
+      });
+      await db.connect();
+      await db.set('expired-key', 'value', { ttl: 15 });
+      await new Promise(resolve => setTimeout(resolve, 25));
+      assert.equal(await db.delete('expired-key'), false, `${adapter} should treat expired values as absent`);
+      assert.equal(await db.has('expired-key'), false);
+      await db.close();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
