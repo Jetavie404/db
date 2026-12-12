@@ -35,11 +35,13 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 - [x] Portable export/import dengan validasi snapshot dan format version (data live; TTL tidak dipertahankan).
 - [ ] Schema versioning dan migrations.
 - [x] Error classes stabil untuk lifecycle, read-only, dan unsupported atomic batch dengan error code terdokumentasi.
-- [ ] Uji crash/reopen, file corrupt, disk full, permission error, dan SQLite busy.
+- [x] Uji simulated JSON persistence failure, rollback state, dan pemulihan write queue.
+- [ ] Uji crash/reopen, disk full, permission error, dan SQLite busy (file corruption sudah diuji).
 - [ ] Audit keamanan path, key, serialisasi, dan data corruption.
 
 ## Phase 4 — Adapter & Compatibility
-- [ ] Dokumentasikan kontrak custom adapter dan uji adapter conformance.
+- [ ] Lengkapi dokumentasi kontrak custom adapter dan conformance suite untuk implementasi custom.
+- [x] Validasi method wajib custom adapter saat constructor dan uji pesan error untuk method yang hilang.
 - [x] Audit read-only mode untuk semua operasi mutasi dan penolakan opsi SQLite-only pada adapter lain.
 - [x] Uji SQLite file-based dan concurrent connection.
 - [x] Tambahkan cakupan SQLite in-memory dan deteksi nilai SQLite yang korup dengan typed error.
