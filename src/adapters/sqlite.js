@@ -13,25 +13,32 @@ export class SQLiteAdapter {
   async connect() {
     if (this.db) return this;
     if (this.path !== ':memory:') await mkdir(dirname(this.path), { recursive: true });
-    this.db = new Database(this.path, {
+    const connection = new Database(this.path, {
       timeout: this.options.timeout ?? 5000,
       readonly: this.options.readonly ?? false,
       fileMustExist: this.options.fileMustExist ?? false
     });
-    if (!this.options.readonly) {
-      this.db.pragma('journal_mode = WAL');
-      this.db.pragma('foreign_keys = ON');
-      this.db.exec(`
-        CREATE TABLE IF NOT EXISTS jetavie_kv (
-          key TEXT PRIMARY KEY,
-          value TEXT NOT NULL,
-          expires_at INTEGER,
-          updated_at INTEGER NOT NULL
-        );
-        CREATE INDEX IF NOT EXISTS jetavie_kv_expires_at ON jetavie_kv(expires_at);
-      `);
+    this.db = connection;
+    try {
+      if (!this.options.readonly) {
+        connection.pragma('journal_mode = WAL');
+        connection.pragma('foreign_keys = ON');
+        connection.exec(`
+          CREATE TABLE IF NOT EXISTS jetavie_kv (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL,
+            expires_at INTEGER,
+            updated_at INTEGER NOT NULL
+          );
+          CREATE INDEX IF NOT EXISTS jetavie_kv_expires_at ON jetavie_kv(expires_at);
+        `);
+      }
+      return this;
+    } catch (error) {
+      try { connection.close(); } catch { /* Keep the original initialization error. */ }
+      this.db = null;
+      throw error;
     }
-    return this;
   }
 
   assertConnected() {
