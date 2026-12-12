@@ -860,3 +860,26 @@ test('JSON adapter ignores abandoned temporary files and trusts only the primary
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('fractional TTL values use safe integer expiry timestamps across adapters', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-fractional-ttl-'));
+  try {
+    for (const adapter of ['memory', 'json', 'sqlite']) {
+      const dbPath = join(dir, `fractional-${adapter}.${adapter === 'json' ? 'json' : 'db'}`);
+      const db = new JetavieDB({ adapter, path: dbPath });
+      await db.connect();
+      await db.set('fractional', 'valid', { ttl: 250.5 });
+      assert.equal(await db.get('fractional'), 'valid', `${adapter} should accept fractional TTL milliseconds`);
+      await db.close();
+
+      if (adapter === 'json') {
+        const reopened = new JetavieDB({ adapter, path: dbPath });
+        await reopened.connect();
+        assert.equal(await reopened.get('fractional'), 'valid');
+        await reopened.close();
+      }
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
