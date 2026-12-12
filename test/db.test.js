@@ -17,7 +17,7 @@ test('memory adapter supports core operations and collections', async () => {
   const users = db.collection('users');
   await users.set('2', { name: 'Another' });
   assert.deepEqual(await users.all(), { '2': { name: 'Another' } });
-  await assert.rejects(() => users.get(''), /key/i);
+  assert.throws(() => users.get(''), /key/i);
   assert.equal(await db.delete('users:1'), true);
   await db.close();
 });
