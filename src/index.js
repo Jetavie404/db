@@ -49,7 +49,7 @@ export class JetavieDB {
   }
 
   assertConnected() {
-    if (!this.connected || this.closing) throw new NotConnectedError();
+    if (!this.connected || (this.closing && this.operationContext.getStore() !== this)) throw new NotConnectedError();
   }
 
   runOperation(operation) {
