@@ -19,7 +19,7 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 - [x] Atomic update dan operation-list transaction.
 - [x] Batch operations: set, delete, increment, decrement, update.
 - [x] Rollback batch ketika salah satu operasi gagal.
-- [x] TTL dan expiry handling, termasuk batas timestamp aman dan preservasi TTL saat update/increment.
+- [x] TTL dan expiry handling, termasuk batas timestamp aman, TTL pecahan yang dibulatkan konsisten ke milidetik integer, dan preservasi TTL saat update/increment.
 - [ ] Push, pull, dan operasi array dengan semantics yang jelas.
 - [ ] Query/filter/find dengan batasan performa terdokumentasi.
 - [ ] Pagination dan sorting.
