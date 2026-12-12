@@ -135,9 +135,8 @@ export class JsonAdapter {
 
   async clear(prefix = '') {
     this.assertConnected();
-    await this.batch(Object.keys(this.store)
-      .filter(key => !prefix || key.startsWith(prefix))
-      .map(key => ({ type: 'delete', key })));
+    const keys = Object.keys(this.store).filter(key => !prefix || key.startsWith(prefix));
+    if (keys.length) await this.batch(keys.map(key => ({ type: 'delete', key })));
   }
 
   async close() {
