@@ -115,7 +115,7 @@ export class SQLiteAdapter {
     const execute = this.db.transaction(items => items.map(operation => {
       const current = this.readRow(operation.key);
       if (operation.type === 'set') {
-        this.writeRow(operation.key, operation.value, operation.options?.ttl ? Date.now() + operation.options.ttl : null);
+        this.writeRow(operation.key, operation.value, operation.options?.ttl ? Math.ceil(Date.now() + operation.options.ttl) : null);
         return operation.value;
       }
       if (operation.type === 'delete') {
