@@ -82,7 +82,7 @@ export class SQLiteAdapter {
     this.assertConnected();
     const row = this.readRow(key);
     if (!row) {
-      if (!this.options.readonly) this.db.prepare('DELETE FROM jetavie_kv WHERE key = ? AND expires_at IS NOT NULL AND expires_at <= ?').run(key, Date.now());
+      if (!this.options.readonly) this.db.prepare('DELETE FROM jetavie_kv WHERE key = ? AND typeof(expires_at) = 'integer' AND expires_at > 0 AND expires_at <= ?').run(key, Date.now());
       return null;
     }
     return row.value;
@@ -156,14 +156,14 @@ export class SQLiteAdapter {
         ).run(prefix, prefix, now);
       } else {
         this.db.prepare(
-          'DELETE FROM jetavie_kv WHERE expires_at IS NOT NULL AND expires_at <= ?'
+          'DELETE FROM jetavie_kv WHERE typeof(expires_at) = 'integer' AND expires_at > 0 AND expires_at <= ?'
         ).run(now);
       }
     }
 
     const where = prefix
-      ? 'WHERE substr(key, 1, length(?)) = ? AND (expires_at IS NULL OR expires_at > ?)'
-      : 'WHERE expires_at IS NULL OR expires_at > ?';
+      ? 'WHERE substr(key, 1, length(?)) = ? AND (expires_at IS NULL OR expires_at > ? OR typeof(expires_at) != 'integer' OR expires_at <= 0)'
+      : 'WHERE expires_at IS NULL OR expires_at > ? OR typeof(expires_at) != \'integer\' OR expires_at <= 0';
     const statement = this.db.prepare(
       `SELECT key, value, expires_at FROM jetavie_kv ${where}`
     );
