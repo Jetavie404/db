@@ -25,6 +25,12 @@ export class JetavieDB {
     if (this.connectPromise) return this.connectPromise;
     if (this.closePromise) await this.closePromise;
 
+    // Another connect() call may have resumed from the same closePromise.
+    // Re-check shared lifecycle state before starting a new initialization.
+    if (this.connected) return this;
+    if (this.connectPromise) return this.connectPromise;
+    if (this.closePromise) return this.connect();
+
     this.connectPromise = (async () => {
       try {
         await this.adapter.connect();
