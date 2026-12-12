@@ -232,6 +232,7 @@ Available codes:
 - `DB_NOT_CONNECTED`: operation called before connecting or after closing.
 - `DB_READ_ONLY`: a write was attempted through a read-only SQLite connection.
 - `DB_UNSUPPORTED_OPERATION`: the selected custom adapter does not implement the requested atomic batch capability.
+- `DB_CORRUPT_DATABASE`: a JSON database file is malformed or contains invalid stored records. The file is rejected and is not overwritten automatically.
 
 Input validation errors remain standard `TypeError` or `RangeError` instances.
 
