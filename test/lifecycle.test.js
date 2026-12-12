@@ -111,3 +111,39 @@ test('close waits for an in-flight JSON write to become durable', async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('reconnect from an active operation is rejected during shutdown', async () => {
+  let db;
+  let releaseRead;
+  let startedRead;
+  const readStarted = new Promise(resolve => { startedRead = resolve; });
+  const readGate = new Promise(resolve => { releaseRead = resolve; });
+  const adapter = {
+    async connect() {},
+    async close() {},
+    async get() {
+      startedRead();
+      await readGate;
+      await db.connect();
+      return 'unreachable';
+    },
+    async set(_key, value) { return value; },
+    async has() { return false; },
+    async delete() { return false; },
+    async all() { return {}; },
+    async clear() {}
+  };
+  db = new JetavieDB({ adapter });
+  await db.connect();
+
+  const reading = db.get('reconnect-during-close');
+  await readStarted;
+  const closing = db.close();
+  releaseRead();
+
+  await assert.rejects(
+    () => reading,
+    /cannot reconnect the database from inside an active operation during shutdown/i
+  );
+  await closing;
+});
