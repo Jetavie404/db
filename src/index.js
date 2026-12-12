@@ -6,17 +6,11 @@ import { assertJsonValue, validatePlainObject, validateSetOptions } from './util
 export class JetavieDB {
   constructor(options = {}) {
     const adapter = options.adapter ?? 'sqlite';
-    if (typeof adapter === 'object' && adapter) {
-      this.adapter = adapter;
-    } else if (adapter === 'sqlite') {
-      this.adapter = new SQLiteAdapter(options);
-    } else if (adapter === 'json') {
-      this.adapter = new JsonAdapter(options);
-    } else if (adapter === 'memory') {
-      this.adapter = new MemoryAdapter();
-    } else {
-      throw new TypeError(`Unknown database adapter: ${adapter}`);
-    }
+    if (typeof adapter === 'object' && adapter) this.adapter = adapter;
+    else if (adapter === 'sqlite') this.adapter = new SQLiteAdapter(options);
+    else if (adapter === 'json') this.adapter = new JsonAdapter(options);
+    else if (adapter === 'memory') this.adapter = new MemoryAdapter();
+    else throw new TypeError(`Unknown database adapter: ${adapter}`);
     this.connected = false;
   }
 
@@ -37,10 +31,7 @@ export class JetavieDB {
     return key;
   }
 
-  async get(key) {
-    this.assertConnected();
-    return this.adapter.get(this.validateKey(key));
-  }
+  async get(key) { this.assertConnected(); return this.adapter.get(this.validateKey(key)); }
 
   async set(key, value, options = {}) {
     this.assertConnected();
@@ -50,32 +41,25 @@ export class JetavieDB {
     return this.adapter.set(key, value, options);
   }
 
-  async has(key) {
-    this.assertConnected();
-    return this.adapter.has(this.validateKey(key));
-  }
-
-  async delete(key) {
-    this.assertConnected();
-    return this.adapter.delete(this.validateKey(key));
-  }
+  async has(key) { this.assertConnected(); return this.adapter.has(this.validateKey(key)); }
+  async delete(key) { this.assertConnected(); return this.adapter.delete(this.validateKey(key)); }
 
   async update(key, patch) {
     this.assertConnected();
     this.validateKey(key);
     validatePlainObject(patch, 'update() patch');
     assertJsonValue(patch);
+    if (typeof this.adapter.update === 'function') return this.adapter.update(key, patch);
     const current = await this.get(key);
     const next = { ...(current && typeof current === 'object' && !Array.isArray(current) ? current : {}), ...patch };
-    assertJsonValue(next);
-    await this.set(key, next);
-    return next;
+    return this.set(key, next);
   }
 
   async increment(key, amount = 1) {
     this.assertConnected();
     this.validateKey(key);
     if (!Number.isFinite(amount)) throw new TypeError('Increment amount must be a finite number.');
+    if (typeof this.adapter.increment === 'function') return this.adapter.increment(key, amount);
     const current = await this.get(key);
     if (current !== null && typeof current !== 'number') throw new TypeError('Stored value is not a number.');
     const next = (current ?? 0) + amount;
@@ -85,8 +69,51 @@ export class JetavieDB {
   }
 
   async decrement(key, amount = 1) {
-    if (!Number.isFinite(amount)) throw new TypeError('Decrement amount must be a finite number.');
+    if (!Number.isFinite(amount) || amount < 0) throw new TypeError('Decrement amount must be a finite non-negative number.');
     return this.increment(key, -amount);
+  }
+
+  validateOperations(operations) {
+    if (!Array.isArray(operations) || operations.length === 0) {
+      throw new TypeError('Batch must be a non-empty array of operations.');
+    }
+    return operations.map((operation, index) => {
+      validatePlainObject(operation, `Operation at index ${index}`);
+      const type = operation.type;
+      const key = this.validateKey(operation.key);
+      if (type === 'set') {
+        assertJsonValue(operation.value);
+        validateSetOptions(operation.options);
+        return { type, key, value: operation.value, options: operation.options ?? {} };
+      }
+      if (type === 'delete') return { type, key };
+      if (type === 'increment' || type === 'decrement') {
+        const amount = operation.amount ?? 1;
+        if (!Number.isFinite(amount) || (type === 'decrement' && amount < 0)) {
+          throw new TypeError(`${type} amount must be a finite ${type === 'decrement' ? 'non-negative ' : ''}number.`);
+        }
+        return { type: 'increment', key, amount: type === 'decrement' ? -amount : amount };
+      }
+      if (type === 'update') {
+        validatePlainObject(operation.patch, 'Batch update patch');
+        assertJsonValue(operation.patch);
+        return { type, key, patch: operation.patch };
+      }
+      throw new TypeError(`Unsupported batch operation type at index ${index}: ${String(type)}`);
+    });
+  }
+
+  async batch(operations) {
+    this.assertConnected();
+    const validated = this.validateOperations(operations);
+    if (typeof this.adapter.batch !== 'function') {
+      throw new Error('The configured adapter does not support atomic batch operations.');
+    }
+    return this.adapter.batch(validated);
+  }
+
+  async transaction(operations) {
+    return this.batch(operations);
   }
 
   async all(prefix = '') {
@@ -105,12 +132,17 @@ export class JetavieDB {
     if (typeof name !== 'string' || !name.trim()) throw new TypeError('Collection name must be a non-empty string.');
     const prefix = `${name}:`;
     const keyOf = key => prefix + this.validateKey(key);
+    const mapOperations = operations => operations.map(operation => ({ ...operation, key: keyOf(operation.key) }));
     return {
       get: key => this.get(keyOf(key)),
       set: (key, value, options) => this.set(keyOf(key), value, options),
       has: key => this.has(keyOf(key)),
       delete: key => this.delete(keyOf(key)),
       update: (key, patch) => this.update(keyOf(key), patch),
+      increment: (key, amount) => this.increment(keyOf(key), amount),
+      decrement: (key, amount) => this.decrement(keyOf(key), amount),
+      batch: operations => this.batch(mapOperations(operations)),
+      transaction: operations => this.transaction(mapOperations(operations)),
       all: async () => Object.fromEntries(
         Object.entries(await this.all(prefix)).map(([key, value]) => [key.slice(prefix.length), value])
       ),
