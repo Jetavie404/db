@@ -536,3 +536,52 @@ test('failed adapter initialization is cleaned up and can be retried', async () 
   assert.equal(attempts, 2);
   await db.close();
 });
+
+
+test('sqlite in-memory databases work without creating a disk database', async () => {
+  const db = new JetavieDB({ path: ':memory:' });
+  await db.connect();
+  await db.set('volatile', { enabled: true });
+  assert.deepEqual(await db.get('volatile'), { enabled: true });
+  await db.close();
+
+  const fresh = new JetavieDB({ path: ':memory:' });
+  await fresh.connect();
+  assert.equal(await fresh.get('volatile'), null);
+  await fresh.close();
+});
+
+test('sqlite detects invalid serialized values with a typed corruption error', async () => {
+  const Database = (await import('better-sqlite3')).default;
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-sqlite-corrupt-'));
+  const path = join(dir, 'corrupt.db');
+  try {
+    const db = new JetavieDB({ path });
+    await db.connect();
+    await db.set('damaged', { safe: true });
+    await db.close();
+
+    const raw = new Database(path);
+    raw.prepare('UPDATE jetavie_kv SET value = ? WHERE key = ?').run('{invalid-json', 'damaged');
+    raw.close();
+
+    const reopened = new JetavieDB({ path });
+    await reopened.connect();
+    await assert.rejects(() => reopened.get('damaged'), error =>
+      error instanceof CorruptDatabaseError && error.code === 'DB_CORRUPT_DATABASE'
+    );
+    await assert.rejects(() => reopened.all(), error =>
+      error instanceof CorruptDatabaseError && error.code === 'DB_CORRUPT_DATABASE'
+    );
+    await reopened.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('package self-reference exposes the documented public entry point', async () => {
+  const pkg = await import('@jetavie/db');
+  assert.equal(typeof pkg.JetavieDB, 'function');
+  assert.equal(typeof pkg.default, 'function');
+  assert.equal(typeof pkg.CorruptDatabaseError, 'function');
+});
