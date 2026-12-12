@@ -32,7 +32,7 @@ export class JetavieDB {
         return this;
       } catch (error) {
         // A partially initialized adapter must not be left open after a failed connect.
-        await this.adapter.close().catch(() => {});
+        await Promise.resolve().then(() => this.adapter.close()).catch(() => {});
         this.connected = false;
         throw error;
       } finally {
