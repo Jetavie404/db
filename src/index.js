@@ -199,5 +199,5 @@ export class JetavieDB {
 }
 
 export { SQLiteAdapter, JsonAdapter, MemoryAdapter };
-export { JetavieError, NotConnectedError, ReadOnlyError, UnsupportedOperationError } from './errors.js';
+export { JetavieError, NotConnectedError, ReadOnlyError, UnsupportedOperationError, CorruptDatabaseError } from './errors.js';
 export default JetavieDB;
