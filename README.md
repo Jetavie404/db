@@ -206,6 +206,35 @@ const count = await db.increment('visits');
 await db.close();
 ```
 
+## Error handling
+
+Lifecycle and adapter capability errors expose stable classes and machine-readable codes:
+
+```js
+import {
+  JetavieDB,
+  NotConnectedError,
+  ReadOnlyError,
+  UnsupportedOperationError
+} from '@jetavie/db';
+
+try {
+  await db.get('user:1');
+} catch (error) {
+  if (error instanceof NotConnectedError) {
+    console.error(error.code); // DB_NOT_CONNECTED
+  }
+}
+```
+
+Available codes:
+
+- `DB_NOT_CONNECTED`: operation called before connecting or after closing.
+- `DB_READ_ONLY`: a write was attempted through a read-only SQLite connection.
+- `DB_UNSUPPORTED_OPERATION`: the selected custom adapter does not implement the requested atomic batch capability.
+
+Input validation errors remain standard `TypeError` or `RangeError` instances.
+
 ## Custom adapter
 
 Anda dapat memberikan object adapter melalui opsi `adapter`. Adapter minimal harus mengimplementasikan `connect`, `get`, `set`, `has`, `delete`, `all`, `clear`, dan `close`. Method `batch` diperlukan untuk `batch`, `transaction`, dan `import`; tanpa method tersebut operasi atomik ditolak. Method `update` dan `increment` opsional, tetapi fallback di level API berupa read-modify-write dan tidak menjamin atomicity untuk implementasi custom yang concurrent.
