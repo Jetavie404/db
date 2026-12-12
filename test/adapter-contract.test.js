@@ -54,3 +54,53 @@ test('shallow update semantics are consistent across built-in adapters', async (
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('update and increment preserve the original TTL across built-in adapters', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-ttl-preservation-'));
+  try {
+    for (const adapter of ['memory', 'json', 'sqlite']) {
+      const db = new JetavieDB({
+        adapter,
+        path: adapter === 'json' ? join(dir, 'ttl.json') : join(dir, 'ttl.db')
+      });
+      await db.connect();
+
+      await db.set('short-lived', { count: 1 }, { ttl: 180 });
+      await new Promise(resolve => setTimeout(resolve, 60));
+      await db.update('short-lived', { count: 2 });
+      await db.increment('counter', 1);
+      await db.set('counter', 1, { ttl: 180 });
+      await new Promise(resolve => setTimeout(resolve, 150));
+
+      assert.equal(await db.get('short-lived'), null, `${adapter} update must not extend TTL`);
+      assert.equal(await db.get('counter'), null, `${adapter} increment/set TTL behavior remains bounded`);
+      await db.close();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('prefix clear behavior is consistent across built-in adapters', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-prefix-clear-'));
+  try {
+    for (const adapter of ['memory', 'json', 'sqlite']) {
+      const db = new JetavieDB({
+        adapter,
+        path: adapter === 'json' ? join(dir, 'clear.json') : join(dir, 'clear.db')
+      });
+      await db.connect();
+
+      await db.set('users:1', { id: 1 });
+      await db.set('users:2', { id: 2 });
+      await db.set('groups:1', { id: 3 });
+      await db.clear('users:');
+
+      assert.deepEqual(await db.all('users:'), {});
+      assert.deepEqual(await db.all('groups:'), { 'groups:1': { id: 3 } });
+      await db.close();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
