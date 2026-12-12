@@ -29,7 +29,7 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 - [x] JSON batch queue, temporary file replacement, dan isolasi pembacaan dalam satu adapter instance.
 - [ ] JSON recovery, fsync strategy, dan file locking lintas proses (atau tegaskan batas single-process).
 - [ ] Backup dan restore API yang aman.
-- [ ] Export/import dengan validasi dan format version.
+- [x] Portable export/import dengan validasi snapshot dan format version (data live; TTL tidak dipertahankan).
 - [ ] Schema versioning dan migrations.
 - [ ] Error classes stabil dengan error code yang terdokumentasi.
 - [ ] Uji crash/reopen, file corrupt, disk full, permission error, dan SQLite busy.
