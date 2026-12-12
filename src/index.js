@@ -16,14 +16,30 @@ export class JetavieDB {
     else if (adapter === 'memory') this.adapter = new MemoryAdapter();
     else throw new TypeError(`Unknown database adapter: ${adapter}`);
     this.connected = false;
+    this.connectPromise = null;
+    this.closePromise = null;
   }
 
   async connect() {
-    if (!this.connected) {
-      await this.adapter.connect();
-      this.connected = true;
-    }
-    return this;
+    if (this.connected) return this;
+    if (this.connectPromise) return this.connectPromise;
+    if (this.closePromise) await this.closePromise;
+
+    this.connectPromise = (async () => {
+      try {
+        await this.adapter.connect();
+        this.connected = true;
+        return this;
+      } catch (error) {
+        // A partially initialized adapter must not be left open after a failed connect.
+        await this.adapter.close().catch(() => {});
+        this.connected = false;
+        throw error;
+      } finally {
+        this.connectPromise = null;
+      }
+    })();
+    return this.connectPromise;
   }
 
   assertConnected() {
@@ -199,9 +215,20 @@ export class JetavieDB {
   }
 
   async close() {
-    if (this.connected) {
-      await this.adapter.close();
-      this.connected = false;
+    if (this.closePromise) return this.closePromise;
+    this.closePromise = (async () => {
+      if (this.connectPromise) {
+        try { await this.connectPromise; } catch { /* Preserve the failed connect result for its caller. */ }
+      }
+      if (this.connected) {
+        await this.adapter.close();
+        this.connected = false;
+      }
+    })();
+    try {
+      await this.closePromise;
+    } finally {
+      this.closePromise = null;
     }
   }
 }
