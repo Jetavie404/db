@@ -883,3 +883,32 @@ test('fractional TTL values use safe integer expiry timestamps across adapters',
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+
+test('JSON get and has persist lazy removal of expired records to disk', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-json-expired-read-'));
+  const path = join(dir, 'data.json');
+  try {
+    const db = new JetavieDB({ adapter: 'json', path });
+    await db.connect();
+    await db.set('expired:get', 'value', { ttl: 20 });
+    await db.set('expired:has', 'value', { ttl: 20 });
+    await new Promise(resolve => setTimeout(resolve, 50));
+
+    assert.equal(await db.get('expired:get'), null);
+    assert.equal(await db.has('expired:has'), false);
+
+    const persisted = JSON.parse(await readFile(path, 'utf8'));
+    assert.equal(Object.hasOwn(persisted, 'expired:get'), false);
+    assert.equal(Object.hasOwn(persisted, 'expired:has'), false);
+    await db.close();
+
+    const reopened = new JetavieDB({ adapter: 'json', path });
+    await reopened.connect();
+    assert.equal(await reopened.get('expired:get'), null);
+    assert.equal(await reopened.has('expired:has'), false);
+    await reopened.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
