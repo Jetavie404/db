@@ -37,7 +37,7 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 
 ## Phase 4 — Adapter & Compatibility
 - [ ] Dokumentasikan kontrak custom adapter dan uji adapter conformance.
-- [ ] Audit read-only mode untuk semua operasi mutasi.
+- [x] Audit read-only mode untuk semua operasi mutasi dan penolakan opsi SQLite-only pada adapter lain.
 - [ ] Uji SQLite in-memory, file-based, dan concurrent connection.
 - [ ] Uji JSON file compatibility dan recovery.
 - [ ] Tentukan dukungan Node.js LTS dan native dependency support matrix.
