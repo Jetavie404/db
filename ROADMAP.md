@@ -27,6 +27,8 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 
 ## Phase 3 — Reliability & Data Safety
 - [x] SQLite WAL, busy timeout, dan immediate transaction untuk batch.
+- [x] SQLite `all()` memakai iterator agar tidak menampung seluruh row mentah sekaligus; expired rows dibersihkan langsung lewat SQL sebelum scan.
+- [x] SQLite `has()` membersihkan metadata key yang sudah kedaluwarsa secara konsisten dengan `get()`.
 - [x] Validasi opsi busy timeout dan uji lock contention hingga `SQLITE_BUSY` sesuai timeout.
 - [x] JSON batch queue, temporary file replacement, dan isolasi pembacaan dalam satu adapter instance.
 - [ ] JSON recovery dan file locking lintas proses.
