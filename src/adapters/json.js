@@ -12,11 +12,8 @@ export class JsonAdapter {
   async connect() {
     await mkdir(dirname(this.path), { recursive: true });
     try {
-      const raw = await readFile(this.path, 'utf8');
-      const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        throw new Error('JSON database root must be an object.');
-      }
+      const parsed = JSON.parse(await readFile(this.path, 'utf8'));
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('JSON database root must be an object.');
       this.store = Object.assign(Object.create(null), parsed);
     } catch (error) {
       if (error.code !== 'ENOENT') throw new Error(`Unable to read JSON database: ${error.message}`, { cause: error });
@@ -33,84 +30,118 @@ export class JsonAdapter {
   async persist() {
     const temporary = `${this.path}.tmp`;
     const payload = JSON.stringify(this.store, null, 2);
-    this.writeQueue = this.writeQueue.then(async () => {
-      await writeFile(temporary, payload, 'utf8');
-      await rename(temporary, this.path);
-    });
-    return this.writeQueue;
+    await writeFile(temporary, payload, 'utf8');
+    await rename(temporary, this.path);
   }
 
-  async get(key) {
-    this.assertConnected();
+  readRow(key) {
     if (!Object.hasOwn(this.store, key)) return null;
     const row = this.store[key];
     if (row.expiresAt && row.expiresAt <= Date.now()) {
       delete this.store[key];
-      await this.persist();
       return null;
     }
-    return structuredClone(row.value);
+    return row;
+  }
+
+  async get(key) {
+    this.assertConnected();
+    const row = this.readRow(key);
+    return row ? structuredClone(row.value) : null;
   }
 
   async set(key, value, options = {}) {
-    this.assertConnected();
-    Object.defineProperty(this.store, key, {
-      value: { value: structuredClone(value), expiresAt: options.ttl ? Date.now() + options.ttl : null },
-      enumerable: true, configurable: true, writable: true
-    });
-    await this.persist();
-    return value;
+    return (await this.batch([{ type: 'set', key, value, options }]))[0];
   }
 
-  async has(key) {
-    this.assertConnected();
-    if (!Object.hasOwn(this.store, key)) return false;
-    const row = this.store[key];
-    if (row.expiresAt && row.expiresAt <= Date.now()) {
-      delete this.store[key];
-      await this.persist();
-      return false;
-    }
-    return true;
-  }
+  async has(key) { this.assertConnected(); return this.readRow(key) !== null; }
 
   async delete(key) {
+    return (await this.batch([{ type: 'delete', key }]))[0];
+  }
+
+  async increment(key, amount = 1) {
+    return (await this.batch([{ type: 'increment', key, amount }]))[0];
+  }
+
+  async update(key, patch) {
+    return (await this.batch([{ type: 'update', key, patch }]))[0];
+  }
+
+  async batch(operations) {
     this.assertConnected();
-    const existed = Object.hasOwn(this.store, key);
-    delete this.store[key];
-    if (existed) await this.persist();
-    return existed;
+    const execute = async () => {
+      const snapshot = structuredClone(this.store);
+      const results = [];
+      try {
+        for (const operation of operations) {
+          const current = this.readRow(operation.key);
+          if (operation.type === 'set') {
+            Object.defineProperty(this.store, operation.key, {
+              value: { value: structuredClone(operation.value), expiresAt: operation.options?.ttl ? Date.now() + operation.options.ttl : null },
+              enumerable: true, configurable: true, writable: true
+            });
+            results.push(operation.value);
+          } else if (operation.type === 'delete') {
+            const existed = Object.hasOwn(this.store, operation.key);
+            delete this.store[operation.key];
+            results.push(existed);
+          } else if (operation.type === 'increment') {
+            if (current && typeof current.value !== 'number') throw new TypeError('Stored value is not a number.');
+            const next = (current?.value ?? 0) + operation.amount;
+            if (!Number.isFinite(next)) throw new RangeError('Numeric result must be finite.');
+            Object.defineProperty(this.store, operation.key, {
+              value: { value: next, expiresAt: current?.expiresAt ?? null },
+              enumerable: true, configurable: true, writable: true
+            });
+            results.push(next);
+          } else if (operation.type === 'update') {
+            const base = current?.value && typeof current.value === 'object' && !Array.isArray(current.value) ? current.value : {};
+            const next = { ...base, ...operation.patch };
+            Object.defineProperty(this.store, operation.key, {
+              value: { value: structuredClone(next), expiresAt: current?.expiresAt ?? null },
+              enumerable: true, configurable: true, writable: true
+            });
+            results.push(next);
+          }
+        }
+        await this.persist();
+        return results;
+      } catch (error) {
+        this.store = snapshot;
+        throw error;
+      }
+    };
+    const pending = this.writeQueue.then(execute);
+    this.writeQueue = pending.catch(() => {});
+    return pending;
   }
 
   async all(prefix = '') {
     this.assertConnected();
     const result = {};
-    let changed = false;
-    for (const [key, row] of Object.entries(this.store)) {
+    let expired = false;
+    for (const key of Object.keys(this.store)) {
       if (prefix && !key.startsWith(prefix)) continue;
-      if (row.expiresAt && row.expiresAt <= Date.now()) {
-        delete this.store[key];
-        changed = true;
-      } else {
-        Object.defineProperty(result, key, {
-          value: structuredClone(row.value), enumerable: true, configurable: true, writable: true
-        });
-      }
+      const row = this.readRow(key);
+      if (!row) { expired = true; continue; }
+      Object.defineProperty(result, key, {
+        value: structuredClone(row.value), enumerable: true, configurable: true, writable: true
+      });
     }
-    if (changed) await this.persist();
+    if (expired) await this.writeQueue.then(() => this.persist());
     return result;
   }
 
   async clear(prefix = '') {
     this.assertConnected();
-    for (const key of Object.keys(this.store)) {
-      if (!prefix || key.startsWith(prefix)) delete this.store[key];
-    }
-    await this.persist();
+    await this.batch(Object.keys(this.store)
+      .filter(key => !prefix || key.startsWith(prefix))
+      .map(key => ({ type: 'delete', key })));
   }
 
   async close() {
-    if (this.connected) await this.persist();
+    if (this.connected) await this.writeQueue;
     this.connected = false;
   }
 }
