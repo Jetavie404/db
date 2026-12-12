@@ -10,8 +10,8 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 - [x] Validasi key, TTL, dan nilai JSON-compatible.
 - [x] TypeScript declarations dasar.
 - [x] Audit lifecycle dasar: concurrent connect disatukan, close idempotent, kegagalan connect dibersihkan, reconnect diuji, dan reconnect bersamaan setelah shutdown diserialisasi.
-- [ ] Audit race antara operasi aktif dan close; operasi baru saat shutdown perlu ditolak atau ditunggu.
-- [x] Full CI matrix Node.js 20/22/24 hijau pada commit 178361c (harus diverifikasi ulang pada commit final).
+- [x] Audit lifecycle aktif: operasi yang sudah berjalan ditunggu, operasi baru ditolak saat shutdown, nested call berbagi lease, konteks detached kedaluwarsa, reconnect menunggu close, dan close dari dalam operasi ditolak agar tidak deadlock.
+- [x] Full CI matrix Node.js 20/22/24 hijau pada commit 7bcb6d3; tetap wajib dijalankan ulang pada commit final sebelum rilis.
 
 ## Phase 2 — Data Operations
 - [x] Collection API dan namespace key.
