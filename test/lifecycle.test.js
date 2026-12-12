@@ -65,3 +65,26 @@ test('completed operation contexts cannot bypass shutdown checks in detached tas
   await detachedFinished;
   assert.equal(detachedResult, 'DB_NOT_CONNECTED');
 });
+
+test('close rejects instead of deadlocking when called inside an active operation', async () => {
+  let db;
+  const adapter = {
+    async connect() {},
+    async close() {},
+    async get() { await db.close(); return 'unreachable'; },
+    async set(_key, value) { return value; },
+    async has() { return false; },
+    async delete() { return false; },
+    async all() { return {}; },
+    async clear() {}
+  };
+  db = new JetavieDB({ adapter });
+  await db.connect();
+
+  await assert.rejects(
+    () => db.get('trigger-close'),
+    /cannot close the database from inside an active database operation/i
+  );
+  assert.equal(await db.has('still-connected'), false);
+  await db.close();
+});
