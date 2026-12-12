@@ -80,3 +80,6 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 - Jangan menandai fitur selesai hanya karena kodenya ada; test dan dokumentasi wajib ada.
 - Hindari breaking change setelah API v1.0.0 dirilis.
 - Jangan merilis v1.0.0 hanya karena semua fitur sudah dibuat. Release harus melewati seluruh quality gate di atas.
+
+
+**TTL behavior:** Expired values are treated as absent by `get()`, `has()`, and `delete()`. Deleting an expired key returns `false`, consistently across adapters. Expired rows may be physically cleaned up during later reads or scans.
