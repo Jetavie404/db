@@ -41,14 +41,14 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 - [ ] Audit keamanan path, key, serialisasi, dan data corruption.
 
 ## Phase 4 — Adapter & Compatibility
-- [ ] Lengkapi dokumentasi kontrak custom adapter dan conformance suite untuk implementasi custom.
+- [x] Dokumentasikan kontrak CRUD/batch custom adapter dan tambahkan fixture conformance untuk lifecycle, CRUD, batch, rollback, serta propagasi error.
 - [x] Validasi method wajib custom adapter saat constructor dan uji pesan error untuk method yang hilang.
 - [x] Audit read-only mode untuk semua operasi mutasi dan penolakan opsi SQLite-only pada adapter lain.
 - [x] Uji SQLite file-based dan concurrent connection.
 - [x] Tambahkan cakupan SQLite in-memory dan deteksi nilai SQLite yang korup dengan typed error.
 - [x] Cegah beberapa connect() membuat inisialisasi adapter ganda setelah close() yang sedang berjalan.
 - [ ] Tambahkan pengujian permission, disk penuh, dan kegagalan inisialisasi SQLite.
-- [ ] Uji JSON file compatibility dan recovery.
+- [x] Uji JSON TTL persistence setelah close/reconnect; pengujian recovery file dan file locking lintas proses masih terbuka.
 - [ ] Tentukan dukungan Node.js LTS dan native dependency support matrix.
 - [ ] Evaluasi CommonJS hanya bila tidak mengorbankan ESM API.
 
