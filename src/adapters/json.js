@@ -24,7 +24,7 @@ export class JsonAdapter {
         if (!key.trim() || !row || typeof row !== 'object' || Array.isArray(row) ||
             !Object.hasOwn(row, 'value') ||
             (row.expiresAt !== null && row.expiresAt !== undefined &&
-              (!Number.isFinite(row.expiresAt) || row.expiresAt <= 0))) {
+              (!Number.isSafeInteger(row.expiresAt) || row.expiresAt <= 0))) {
           throw new CorruptDatabaseError(`Invalid JSON database record for key "${key}".`);
         }
         try {
