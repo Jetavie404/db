@@ -80,7 +80,9 @@ export class JsonAdapter {
   async get(key) {
     this.assertConnected();
     await this.writeQueue;
+    const existed = Object.hasOwn(this.store, key);
     const row = this.readRow(key);
+    if (!row && existed) await this.batch([{ type: 'delete', key }]);
     return row ? structuredClone(row.value) : null;
   }
 
@@ -88,7 +90,14 @@ export class JsonAdapter {
     return (await this.batch([{ type: 'set', key, value, options }]))[0];
   }
 
-  async has(key) { this.assertConnected(); await this.writeQueue; return this.readRow(key) !== null; }
+  async has(key) {
+    this.assertConnected();
+    await this.writeQueue;
+    const existed = Object.hasOwn(this.store, key);
+    const present = this.readRow(key) !== null;
+    if (!present && existed) await this.batch([{ type: 'delete', key }]);
+    return present;
+  }
 
   async delete(key) {
     return (await this.batch([{ type: 'delete', key }]))[0];
