@@ -261,7 +261,7 @@ Input validation errors remain standard `TypeError` or `RangeError` instances.
 
 ## Custom adapter
 
-Anda dapat memberikan object adapter melalui opsi `adapter`. Adapter divalidasi saat constructor dibuat dan harus mengimplementasikan `connect`, `get`, `set`, `has`, `delete`, `all`, `clear`, dan `close`. Method `batch` diperlukan untuk `batch`, `transaction`, dan `import`; tanpa method tersebut operasi atomik ditolak. Method `update` dan `increment` opsional, tetapi fallback di level API berupa read-modify-write dan tidak menjamin atomicity untuk implementasi custom yang concurrent.
+Anda dapat memberikan object adapter melalui opsi `adapter`. Adapter divalidasi saat constructor dibuat dan harus mengimplementasikan `connect`, `get`, `set`, `has`, `delete`, `all`, `clear`, dan `close`. Method `batch` diperlukan untuk `batch`, `transaction`, dan `import`; tanpa method tersebut operasi tersebut ditolak dengan `DB_UNSUPPORTED_OPERATION`. Implementasi custom bertanggung jawab menjalankan seluruh daftar operasi secara atomik dan mengembalikan hasil dalam urutan yang sama. Jika satu operasi gagal, implementasi custom sebaiknya membatalkan seluruh perubahan sebelum melempar error. Method `update` dan `increment` opsional, tetapi fallback di level API berupa read-modify-write dan tidak menjamin atomicity untuk implementasi custom yang concurrent. Lihat `test/reliability.test.js` sebagai contoh kontrak CRUD dan batch.
 
 ## Development
 
