@@ -39,6 +39,30 @@ test('json adapter persists values between instances', async () => {
   }
 });
 
+test('sqlite adapter persists data and handles prefix collections', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-sqlite-'));
+  const path = join(dir, 'data.db');
+  try {
+    const db = new JetavieDB({ path });
+    await db.connect();
+    await db.set('users:1', { name: 'SQLite' });
+    await db.set('groups:1', { name: 'Group' });
+    assert.deepEqual(await db.get('users:1'), { name: 'SQLite' });
+    assert.deepEqual(await db.all('users:'), { 'users:1': { name: 'SQLite' } });
+    await db.close();
+
+    const reopened = new JetavieDB({ path });
+    await reopened.connect();
+    assert.deepEqual(await reopened.get('users:1'), { name: 'SQLite' });
+    await reopened.clear('users:');
+    assert.equal(await reopened.has('users:1'), false);
+    assert.equal(await reopened.has('groups:1'), true);
+    await reopened.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('database requires connect and rejects invalid values', async () => {
   const db = new JetavieDB({ adapter: 'memory' });
   await assert.rejects(() => db.get('x'), /not connected/i);
