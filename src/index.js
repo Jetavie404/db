@@ -119,6 +119,41 @@ export class JetavieDB {
     return this.batch(operations);
   }
 
+  async export() {
+    this.assertConnected();
+    return {
+      format: '@jetavie/db',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      data: await this.all()
+    };
+  }
+
+  async import(snapshot, options = {}) {
+    this.assertConnected();
+    validatePlainObject(snapshot, 'Import snapshot');
+    if (snapshot.format !== '@jetavie/db' || snapshot.version !== 1) {
+      throw new TypeError('Unsupported database snapshot format or version.');
+    }
+    validatePlainObject(snapshot.data, 'Snapshot data');
+    const mode = options.mode ?? 'merge';
+    if (mode !== 'merge' && mode !== 'replace') {
+      throw new TypeError('Import mode must be "merge" or "replace".');
+    }
+    const entries = Object.entries(snapshot.data);
+    for (const [key, value] of entries) {
+      this.validateKey(key);
+      assertJsonValue(value);
+    }
+    const existing = mode === 'replace' ? Object.keys(await this.all()) : [];
+    const operations = [
+      ...existing.filter(key => !Object.hasOwn(snapshot.data, key)).map(key => ({ type: 'delete', key })),
+      ...entries.map(([key, value]) => ({ type: 'set', key, value }))
+    ];
+    if (operations.length) await this.batch(operations);
+    return { imported: entries.length, deleted: existing.filter(key => !Object.hasOwn(snapshot.data, key)).length };
+  }
+
   async all(prefix = '') {
     this.assertConnected();
     if (typeof prefix !== 'string') throw new TypeError('Prefix must be a string.');
