@@ -19,3 +19,32 @@ jobs:
       - run: npm install
       - run: npm test
       - run: npm pack --dry-run
+      - name: Install and smoke-test the packed package
+        shell: bash
+        run: |
+          set -euo pipefail
+          PACK_DIR="$(mktemp -d)"
+          SMOKE_DIR="$(mktemp -d)"
+          npm pack --pack-destination "$PACK_DIR"
+          TARBALL="$(find "$PACK_DIR" -maxdepth 1 -name '*.tgz' -print -quit)"
+          test -n "$TARBALL"
+          npm install --prefix "$SMOKE_DIR" "$TARBALL"
+          cd "$SMOKE_DIR"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { mkdtemp, rm } from 'node:fs/promises';
+          import { tmpdir } from 'node:os';
+          import { join } from 'node:path';
+          import JetavieDB from '@jetavie/db';
+
+          const directory = await mkdtemp(join(tmpdir(), 'jetavie-package-smoke-'));
+          const db = new JetavieDB({ path: join(directory, 'smoke.db') });
+          try {
+            await db.connect();
+            await db.set('package:smoke', { installed: true });
+            assert.deepEqual(await db.get('package:smoke'), { installed: true });
+          } finally {
+            await db.close();
+            await rm(directory, { recursive: true, force: true });
+          }
+          NODE
