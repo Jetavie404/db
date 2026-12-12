@@ -1,42 +1,45 @@
 # Jetavie DB Roadmap
 
-Roadmap pengembangan `@jetavie/db`. Daftar ini menjadi catatan resmi agar pengembangan berikutnya tetap terarah. Item belum dianggap selesai sebelum implementasi dan pengujiannya tersedia.
+Roadmap pengembangan `@jetavie/db`. Item hanya ditandai selesai jika implementasi dan pengujiannya tersedia.
 
 ## Phase 1 — Core Foundation
-- [x] Tentukan konsep local-first: database berjalan di mesin tempat aplikasi Node.js berjalan.
-- [ ] API inti: connect, close, get, set, has, delete, update, all, clear.
-- [ ] Adapter SQLite sebagai penyimpanan utama.
-- [ ] Adapter JSON untuk penyimpanan sederhana.
-- [ ] Adapter Memory untuk testing dan data sementara.
-- [ ] TypeScript declarations.
-- [ ] Unit tests dan CI lint/test pada Node.js LTS.
+- [x] Konsep local-first: database berjalan di mesin Node.js.
+- [x] API inti: connect, close, get, set, has, delete, update, all, clear.
+- [x] Adapter SQLite sebagai penyimpanan utama.
+- [x] Adapter JSON untuk penyimpanan sederhana.
+- [x] Adapter Memory untuk testing dan data sementara.
+- [x] TypeScript declarations dasar.
+- [ ] Unit tests dan CI pada Node.js LTS: menunggu seluruh matrix CI hijau.
 
 ## Phase 2 — Data Operations
-- [ ] Collection API untuk memisahkan users, groups, chats, settings, dan kategori lain.
-- [ ] Increment dan decrement yang aman.
+- [x] Collection API untuk namespace users, groups, chats, settings, dan kategori lain.
+- [x] Increment dan decrement dasar.
+- [ ] Increment/update atomik untuk operasi bersamaan.
 - [ ] Push, pull, dan operasi array.
 - [ ] Query/filter/find dengan dokumentasi batasan performa.
-- [ ] TTL dan pembersihan data kedaluwarsa.
+- [x] TTL dan pembersihan data kedaluwarsa saat akses/scan.
 - [ ] Pagination dan sorting.
 
 ## Phase 3 — Reliability
 - [ ] SQLite transactions dan batch operations.
-- [ ] Atomic JSON writes, recovery, dan file locking yang terukur.
-- [ ] WAL mode, busy timeout, dan konfigurasi SQLite.
+- [ ] Atomic JSON writes, recovery, dan file locking lintas proses.
+- [x] SQLite WAL mode dan busy timeout dasar.
 - [ ] Backup, restore, export, dan import.
 - [ ] Schema versioning dan migrations.
-- [ ] Validasi input, error classes, dan penanganan korupsi data.
+- [x] Validasi nilai JSON, key, dan TTL dasar.
+- [ ] Error classes khusus dan penanganan korupsi data.
 
 ## Phase 4 — Bot Integrations
 - [ ] Contoh integrasi Telegram Bot API.
 - [ ] Contoh integrasi WhatsApp dengan Baileys.
-- [ ] Helper penyimpanan user, group, chat, session metadata, premium, dan limit.
+- [ ] Helper penyimpanan user, group, chat, premium, dan limit.
 - [ ] Multi-bot / multi-instance dengan database terpisah.
-- [ ] Dokumentasi penggunaan di VPS, Docker, dan hosting dengan persistent disk.
+- [ ] Dokumentasi VPS, Docker, dan hosting dengan persistent disk.
 
 ## Phase 5 — Developer Experience
-- [ ] README lengkap dan API reference.
-- [ ] TypeScript generics dan tipe adapter.
+- [x] README dasar dan contoh penggunaan.
+- [ ] API reference lengkap.
+- [ ] TypeScript generics dan tipe adapter yang lebih presisi.
 - [ ] ESM dan kompatibilitas CommonJS bila layak.
 - [ ] Debug logging yang bisa dinonaktifkan.
 - [ ] Benchmark realistis untuk SQLite, JSON, dan Memory.
@@ -45,8 +48,8 @@ Roadmap pengembangan `@jetavie/db`. Daftar ini menjadi catatan resmi agar pengem
 
 ## Phase 6 — Advanced / Optional
 - [ ] Custom adapter interface untuk backend buatan pengguna.
-- [ ] Encryption at rest sebagai opsi dengan desain pengelolaan kunci yang aman.
-- [ ] Read-only mode.
+- [ ] Encryption at rest dengan desain pengelolaan kunci yang aman.
+- [ ] Read-only mode: perlu audit dan test khusus.
 - [ ] Observability hooks dan statistik operasi.
 - [ ] Adapter tambahan hanya jika ada kebutuhan nyata.
 
@@ -54,5 +57,5 @@ Roadmap pengembangan `@jetavie/db`. Daftar ini menjadi catatan resmi agar pengem
 - Tidak membutuhkan database hosting atau server eksternal untuk mode lokal.
 - SQLite menjadi pilihan utama untuk data persisten; JSON untuk kebutuhan ringan; Memory untuk testing.
 - Jangan mengklaim dukungan multi-process atau high-concurrency tanpa pengujian khusus.
-- Jangan menyimpan kredensial sensitif atau isi sesi autentikasi mentah tanpa kebutuhan, proteksi, dan dokumentasi yang jelas.
+- Jangan menyimpan kredensial sensitif atau isi sesi autentikasi mentah tanpa proteksi dan dokumentasi yang jelas.
 - Perubahan API harus disertai tests, dokumentasi, dan catatan migrasi.
