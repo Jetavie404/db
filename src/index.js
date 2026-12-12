@@ -2,6 +2,7 @@ import { SQLiteAdapter } from './adapters/sqlite.js';
 import { JsonAdapter } from './adapters/json.js';
 import { MemoryAdapter } from './adapters/memory.js';
 import { assertJsonValue, validatePlainObject, validateSetOptions } from './utils.js';
+import { NotConnectedError, UnsupportedOperationError } from './errors.js';
 
 export class JetavieDB {
   constructor(options = {}) {
@@ -26,7 +27,7 @@ export class JetavieDB {
   }
 
   assertConnected() {
-    if (!this.connected) throw new Error('Database is not connected. Call await db.connect() first.');
+    if (!this.connected) throw new NotConnectedError();
   }
 
   validateKey(key) {
@@ -110,7 +111,7 @@ export class JetavieDB {
     this.assertConnected();
     const validated = this.validateOperations(operations);
     if (typeof this.adapter.batch !== 'function') {
-      throw new Error('The configured adapter does not support atomic batch operations.');
+      throw new UnsupportedOperationError('atomic batch operations');
     }
     return this.adapter.batch(validated);
   }
@@ -132,6 +133,7 @@ export class JetavieDB {
   async import(snapshot, options = {}) {
     this.assertConnected();
     validatePlainObject(snapshot, 'Import snapshot');
+    validatePlainObject(options, 'Import options');
     if (snapshot.format !== '@jetavie/db' || snapshot.version !== 1) {
       throw new TypeError('Unsupported database snapshot format or version.');
     }
@@ -197,4 +199,5 @@ export class JetavieDB {
 }
 
 export { SQLiteAdapter, JsonAdapter, MemoryAdapter };
+export { JetavieError, NotConnectedError, ReadOnlyError, UnsupportedOperationError } from './errors.js';
 export default JetavieDB;
