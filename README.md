@@ -106,7 +106,7 @@ Nilai yang kedaluwarsa dianggap tidak ada. Menghapus key yang sudah kedaluwarsa 
 
 ### `update(key, patch)`
 
-Melakukan shallow merge terhadap object yang tersimpan. Jika nilai sebelumnya bukan object biasa, patch menjadi object baru.
+Melakukan shallow merge terhadap object yang tersimpan. Jika nilai sebelumnya bukan object biasa, patch menjadi object baru. Jika key memiliki TTL, `update()` mempertahankan waktu kedaluwarsa semula dan tidak memperpanjang masa hidup data.
 
 ```js
 await db.set('profile:1', { name: 'A', score: 10 });
@@ -115,7 +115,7 @@ await db.update('profile:1', { score: 11 });
 
 ### `increment(key, amount?)` dan `decrement(key, amount?)`
 
-Mengubah nilai numerik. Nilai yang belum ada dianggap `0`.
+Mengubah nilai numerik. Nilai yang belum ada dianggap `0`. Jika key sudah memiliki TTL, increment/decrement mempertahankan waktu kedaluwarsa semula.
 
 ```js
 await db.increment('counter', 1);
