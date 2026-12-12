@@ -409,3 +409,56 @@ test('json adapter rejects malformed and structurally invalid database files', a
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+
+test('sqlite online backup creates a restorable snapshot', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-backup-'));
+  const sourcePath = join(dir, 'source.db');
+  const backupPath = join(dir, 'nested', 'backup.db');
+  try {
+    const source = new JetavieDB({ path: sourcePath });
+    await source.connect();
+    await source.set('profile:1', { name: 'Backup', active: true });
+    await source.set('counter', 42);
+    const progress = [];
+    const result = await source.backup(backupPath, {
+      progress(info) {
+        progress.push(info);
+        return 100;
+      }
+    });
+    assert.equal(result.remainingPages, 0);
+    assert.ok(result.totalPages > 0);
+    assert.ok(progress.length > 0);
+    await assert.rejects(() => source.backup(sourcePath), /must not be the source/i);
+    await source.close();
+
+    const restored = new JetavieDB({ path: backupPath, fileMustExist: true });
+    await restored.connect();
+    assert.deepEqual(await restored.get('profile:1'), { name: 'Backup', active: true });
+    assert.equal(await restored.get('counter'), 42);
+    await restored.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('online backup is explicitly unsupported by non-SQLite adapters', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-backup-adapter-'));
+  try {
+    for (const adapter of ['json', 'memory']) {
+      const db = new JetavieDB({
+        adapter,
+        path: join(dir, 'database.json')
+      });
+      await db.connect();
+      await assert.rejects(() => db.backup(join(dir, 'backup.db')), error =>
+        error instanceof UnsupportedOperationError &&
+        error.code === 'DB_UNSUPPORTED_OPERATION'
+      );
+      await db.close();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
