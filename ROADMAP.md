@@ -9,7 +9,8 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 - [x] Memory adapter untuk test dan data sementara.
 - [x] Validasi key, TTL, dan nilai JSON-compatible.
 - [x] TypeScript declarations dasar.
-- [x] Audit lifecycle dasar: concurrent connect disatukan, close idempotent, kegagalan connect dibersihkan, reconnect diuji, dan reconnect bersamaan setelah shutdown diserialisasi.\n- [ ] Audit race antara operasi aktif dan close; operasi baru saat shutdown perlu ditolak atau ditunggu.
+- [x] Audit lifecycle dasar: concurrent connect disatukan, close idempotent, kegagalan connect dibersihkan, reconnect diuji, dan reconnect bersamaan setelah shutdown diserialisasi.
+- [ ] Audit race antara operasi aktif dan close; operasi baru saat shutdown perlu ditolak atau ditunggu.
 - [x] Full CI matrix Node.js 20/22/24 hijau pada commit 178361c (harus diverifikasi ulang pada commit final).
 
 ## Phase 2 — Data Operations
@@ -42,7 +43,8 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 - [x] Audit read-only mode untuk semua operasi mutasi dan penolakan opsi SQLite-only pada adapter lain.
 - [x] Uji SQLite file-based dan concurrent connection.
 - [x] Tambahkan cakupan SQLite in-memory dan deteksi nilai SQLite yang korup dengan typed error.
-- [x] Cegah beberapa connect() membuat inisialisasi adapter ganda setelah close() yang sedang berjalan.\n- [ ] Tambahkan pengujian permission, disk penuh, dan kegagalan inisialisasi SQLite.
+- [x] Cegah beberapa connect() membuat inisialisasi adapter ganda setelah close() yang sedang berjalan.
+- [ ] Tambahkan pengujian permission, disk penuh, dan kegagalan inisialisasi SQLite.
 - [ ] Uji JSON file compatibility dan recovery.
 - [ ] Tentukan dukungan Node.js LTS dan native dependency support matrix.
 - [ ] Evaluasi CommonJS hanya bila tidak mengorbankan ESM API.
