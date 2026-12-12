@@ -743,3 +743,25 @@ test('custom adapters are validated against the required adapter contract', () =
     /custom adapter is missing required methods: set, has, delete, all, clear, close/i
   );
 });
+
+test('sqlite reports invalid expiry metadata as a typed corruption error', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-sqlite-expiry-corrupt-'));
+  const path = join(dir, 'data.db');
+  try {
+    const db = new JetavieDB({ path });
+    await db.connect();
+    db.adapter.db.prepare(
+      'INSERT INTO jetavie_kv (key, value, expires_at, updated_at) VALUES (?, ?, ?, ?)'
+    ).run('bad-expiry', JSON.stringify({ safe: true }), -1, Date.now());
+
+    await assert.rejects(() => db.get('bad-expiry'), error =>
+      error instanceof CorruptDatabaseError && error.code === 'DB_CORRUPT_DATABASE'
+    );
+    await assert.rejects(() => db.all(), error =>
+      error instanceof CorruptDatabaseError && error.code === 'DB_CORRUPT_DATABASE'
+    );
+    await db.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
