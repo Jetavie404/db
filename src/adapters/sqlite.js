@@ -107,7 +107,7 @@ export class SQLiteAdapter {
         return next;
       }
     }));
-    return execute(operations);
+    return execute.immediate(operations);
   }
 
   async all(prefix = '') {
