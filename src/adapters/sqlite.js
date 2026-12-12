@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3';
 import { mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { NotConnectedError, ReadOnlyError } from '../errors.js';
+import { CorruptDatabaseError, NotConnectedError, ReadOnlyError } from '../errors.js';
 
 export class SQLiteAdapter {
   constructor(options = {}) {
@@ -45,10 +45,18 @@ export class SQLiteAdapter {
     if (!this.db) throw new NotConnectedError();
   }
 
+  parseValue(raw, key) {
+    try {
+      return JSON.parse(raw);
+    } catch (cause) {
+      throw new CorruptDatabaseError(`Stored SQLite value for key "${key}" is not valid JSON.`, { cause });
+    }
+  }
+
   readRow(key) {
     const row = this.db.prepare('SELECT value, expires_at FROM jetavie_kv WHERE key = ?').get(key);
     if (!row || (row.expires_at && row.expires_at <= Date.now())) return null;
-    return { value: JSON.parse(row.value), expiresAt: row.expires_at };
+    return { value: this.parseValue(row.value, key), expiresAt: row.expires_at };
   }
 
   writeRow(key, value, expiresAt = null) {
@@ -129,7 +137,7 @@ export class SQLiteAdapter {
     for (const row of rows) {
       if (row.expires_at && row.expires_at <= Date.now()) expired.push(row.key);
       else Object.defineProperty(result, row.key, {
-        value: JSON.parse(row.value), enumerable: true, configurable: true, writable: true
+        value: this.parseValue(row.value, row.key), enumerable: true, configurable: true, writable: true
       });
     }
     if (expired.length && !this.options.readonly) {
