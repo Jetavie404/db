@@ -112,7 +112,7 @@ export class JsonAdapter {
           const current = this.readRow(operation.key);
           if (operation.type === 'set') {
             Object.defineProperty(this.store, operation.key, {
-              value: { value: structuredClone(operation.value), expiresAt: operation.options?.ttl ? Date.now() + operation.options.ttl : null },
+              value: { value: structuredClone(operation.value), expiresAt: operation.options?.ttl ? Math.ceil(Date.now() + operation.options.ttl) : null },
               enumerable: true, configurable: true, writable: true
             });
             results.push(operation.value);
