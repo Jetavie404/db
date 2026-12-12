@@ -65,12 +65,13 @@ test('update and increment preserve the original TTL across built-in adapters', 
       });
       await db.connect();
 
-      await db.set('short-lived', { count: 1 }, { ttl: 180 });
-      await db.set('counter', 1, { ttl: 180 });
-      await new Promise(resolve => setTimeout(resolve, 60));
+      await db.set('short-lived', { count: 1 }, { ttl: 2000 });
+      await db.set('counter', 1, { ttl: 2000 });
+      // Leave a generous window for slower CI runners before exercising updates.
+      await new Promise(resolve => setTimeout(resolve, 250));
       await db.update('short-lived', { count: 2 });
       await db.increment('counter', 1);
-      await new Promise(resolve => setTimeout(resolve, 150));
+      await new Promise(resolve => setTimeout(resolve, 1800));
 
       assert.equal(await db.get('short-lived'), null, `${adapter} update must not extend TTL`);
       assert.equal(await db.get('counter'), null, `${adapter} increment/set TTL behavior remains bounded`);
