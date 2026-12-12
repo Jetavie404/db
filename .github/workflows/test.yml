@@ -40,7 +40,19 @@ jobs:
           import { mkdtemp, rm } from 'node:fs/promises';
           import { tmpdir } from 'node:os';
           import { join } from 'node:path';
-          import JetavieDB from '@jetavie/db';
+          import JetavieDB, {
+            JetavieDB as NamedJetavieDB,
+            SQLiteAdapter,
+            JsonAdapter,
+            MemoryAdapter,
+            NotConnectedError
+          } from '@jetavie/db';
+
+          assert.equal(NamedJetavieDB, JetavieDB);
+          assert.equal(typeof SQLiteAdapter, 'function');
+          assert.equal(typeof JsonAdapter, 'function');
+          assert.equal(typeof MemoryAdapter, 'function');
+          assert.equal(new NotConnectedError().code, 'DB_NOT_CONNECTED');
 
           const directory = await mkdtemp(join(tmpdir(), 'jetavie-package-smoke-'));
           const db = new JetavieDB({ path: join(directory, 'smoke.db') });
