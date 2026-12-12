@@ -5,6 +5,10 @@ import { CorruptDatabaseError, NotConnectedError, ReadOnlyError } from '../error
 
 export class SQLiteAdapter {
   constructor(options = {}) {
+    const timeout = options.timeout ?? 5000;
+    if (!Number.isSafeInteger(timeout) || timeout < 0) {
+      throw new RangeError('SQLite timeout must be a non-negative safe integer in milliseconds.');
+    }
     this.path = options.path === ':memory:' ? ':memory:' : resolve(options.path ?? './database/jetavie.db');
     this.options = options;
     this.db = null;
