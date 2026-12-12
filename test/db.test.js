@@ -251,3 +251,37 @@ test('adapters support repeated connect, close, and reconnect lifecycle', async 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+
+test('json all removes expired rows through the serialized write queue', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-json-expiry-'));
+  const path = join(dir, 'expiry.json');
+  try {
+    const db = new JetavieDB({ adapter: 'json', path });
+    await db.connect();
+    await db.set('temporary', 'value', { ttl: 15 });
+    await new Promise(resolve => setTimeout(resolve, 25));
+    assert.deepEqual(await db.all(), {});
+    await db.close();
+
+    const reopened = new JetavieDB({ adapter: 'json', path });
+    await reopened.connect();
+    assert.deepEqual(await reopened.all(), {});
+    await reopened.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('SQLite-only options are rejected by JSON and Memory adapters', () => {
+  for (const adapter of ['json', 'memory']) {
+    assert.throws(
+      () => new JetavieDB({ adapter, readonly: true }),
+      /only supported by the SQLite adapter/i
+    );
+    assert.throws(
+      () => new JetavieDB({ adapter, fileMustExist: true }),
+      /only supported by the SQLite adapter/i
+    );
+  }
+});
