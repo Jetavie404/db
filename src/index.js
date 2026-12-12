@@ -11,8 +11,14 @@ export class JetavieDB {
     if ((options.readonly || options.fileMustExist) && adapter !== 'sqlite') {
       throw new TypeError('readonly and fileMustExist options are only supported by the SQLite adapter.');
     }
-    if (typeof adapter === 'object' && adapter) this.adapter = adapter;
-    else if (adapter === 'sqlite') this.adapter = new SQLiteAdapter(options);
+    if (typeof adapter === 'object' && adapter) {
+      const requiredMethods = ['connect', 'get', 'set', 'has', 'delete', 'all', 'clear', 'close'];
+      const missingMethods = requiredMethods.filter(method => typeof adapter[method] !== 'function');
+      if (missingMethods.length) {
+        throw new TypeError(`Custom adapter is missing required methods: ${missingMethods.join(', ')}.`);
+      }
+      this.adapter = adapter;
+    } else if (adapter === 'sqlite') this.adapter = new SQLiteAdapter(options);
     else if (adapter === 'json') this.adapter = new JsonAdapter(options);
     else if (adapter === 'memory') this.adapter = new MemoryAdapter();
     else throw new TypeError(`Unknown database adapter: ${adapter}`);
