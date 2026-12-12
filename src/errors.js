@@ -24,3 +24,9 @@ export class UnsupportedOperationError extends JetavieError {
     this.operation = operation;
   }
 }
+
+export class CorruptDatabaseError extends JetavieError {
+  constructor(message, options = {}) {
+    super(message, 'DB_CORRUPT_DATABASE', options);
+  }
+}
