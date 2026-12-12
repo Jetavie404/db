@@ -1,6 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { NotConnectedError } from '../errors.js';
+import { CorruptDatabaseError, NotConnectedError } from '../errors.js';
+import { assertJsonValue } from '../utils.js';
 
 export class JsonAdapter {
   constructor(options = {}) {
@@ -14,10 +15,30 @@ export class JsonAdapter {
     await mkdir(dirname(this.path), { recursive: true });
     try {
       const parsed = JSON.parse(await readFile(this.path, 'utf8'));
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('JSON database root must be an object.');
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) ||
+          (Object.getPrototypeOf(parsed) !== Object.prototype && Object.getPrototypeOf(parsed) !== null)) {
+        throw new CorruptDatabaseError('JSON database root must be a plain object.');
+      }
+      for (const [key, row] of Object.entries(parsed)) {
+        if (!key.trim() || !row || typeof row !== 'object' || Array.isArray(row) ||
+            !Object.hasOwn(row, 'value') ||
+            (row.expiresAt !== null && row.expiresAt !== undefined &&
+              (!Number.isFinite(row.expiresAt) || row.expiresAt <= 0))) {
+          throw new CorruptDatabaseError(`Invalid JSON database record for key "${key}".`);
+        }
+        try {
+          assertJsonValue(row.value, `$.data[${JSON.stringify(key)}]`);
+        } catch (cause) {
+          throw new CorruptDatabaseError(`Invalid stored value for key "${key}".`, { cause });
+        }
+      }
       this.store = Object.assign(Object.create(null), parsed);
     } catch (error) {
-      if (error.code !== 'ENOENT') throw new Error(`Unable to read JSON database: ${error.message}`, { cause: error });
+      if (error.code !== 'ENOENT') {
+        if (error instanceof CorruptDatabaseError) throw error;
+        if (error instanceof SyntaxError) throw new CorruptDatabaseError('JSON database contains invalid JSON.', { cause: error });
+        throw new Error(`Unable to read JSON database: ${error.message}`, { cause: error });
+      }
       await this.persist();
     }
     this.connected = true;
