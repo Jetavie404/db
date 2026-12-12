@@ -1,6 +1,7 @@
 import { SQLiteAdapter } from './adapters/sqlite.js';
 import { JsonAdapter } from './adapters/json.js';
 import { MemoryAdapter } from './adapters/memory.js';
+import { assertJsonValue, validatePlainObject, validateSetOptions } from './utils.js';
 
 export class JetavieDB {
   constructor(options = {}) {
@@ -44,7 +45,8 @@ export class JetavieDB {
   async set(key, value, options = {}) {
     this.assertConnected();
     this.validateKey(key);
-    if (value === undefined) throw new TypeError('Cannot store undefined. Use null instead.');
+    assertJsonValue(value);
+    validateSetOptions(options);
     return this.adapter.set(key, value, options);
   }
 
@@ -61,21 +63,23 @@ export class JetavieDB {
   async update(key, patch) {
     this.assertConnected();
     this.validateKey(key);
-    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
-      throw new TypeError('update() expects a plain object patch.');
-    }
+    validatePlainObject(patch, 'update() patch');
+    assertJsonValue(patch);
     const current = await this.get(key);
     const next = { ...(current && typeof current === 'object' && !Array.isArray(current) ? current : {}), ...patch };
+    assertJsonValue(next);
     await this.set(key, next);
     return next;
   }
 
   async increment(key, amount = 1) {
     this.assertConnected();
+    this.validateKey(key);
     if (!Number.isFinite(amount)) throw new TypeError('Increment amount must be a finite number.');
     const current = await this.get(key);
     if (current !== null && typeof current !== 'number') throw new TypeError('Stored value is not a number.');
     const next = (current ?? 0) + amount;
+    if (!Number.isFinite(next)) throw new RangeError('Numeric result must be finite.');
     await this.set(key, next);
     return next;
   }
@@ -100,13 +104,16 @@ export class JetavieDB {
   collection(name) {
     if (typeof name !== 'string' || !name.trim()) throw new TypeError('Collection name must be a non-empty string.');
     const prefix = `${name}:`;
+    const keyOf = key => prefix + this.validateKey(key);
     return {
-      get: key => this.get(prefix + key),
-      set: (key, value, options) => this.set(prefix + key, value, options),
-      has: key => this.has(prefix + key),
-      delete: key => this.delete(prefix + key),
-      update: (key, patch) => this.update(prefix + key, patch),
-      all: () => this.all(prefix),
+      get: key => this.get(keyOf(key)),
+      set: (key, value, options) => this.set(keyOf(key), value, options),
+      has: key => this.has(keyOf(key)),
+      delete: key => this.delete(keyOf(key)),
+      update: (key, patch) => this.update(keyOf(key), patch),
+      all: async () => Object.fromEntries(
+        Object.entries(await this.all(prefix)).map(([key, value]) => [key.slice(prefix.length), value])
+      ),
       clear: () => this.clear(prefix)
     };
   }
