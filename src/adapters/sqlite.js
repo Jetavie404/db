@@ -96,7 +96,7 @@ export class SQLiteAdapter {
     this.assertConnected();
     const present = this.readRow(key) !== null;
     if (!present && !this.options.readonly) {
-      this.db.prepare('DELETE FROM jetavie_kv WHERE key = ? AND expires_at IS NOT NULL AND expires_at <= ?').run(key, Date.now());
+      this.db.prepare("DELETE FROM jetavie_kv WHERE key = ? AND typeof(expires_at) = 'integer' AND expires_at > 0 AND expires_at <= ?").run(key, Date.now());
     }
     return present;
   }
