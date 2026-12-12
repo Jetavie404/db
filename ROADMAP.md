@@ -1,61 +1,82 @@
 # Jetavie DB Roadmap
 
-Roadmap pengembangan `@jetavie/db`. Item hanya ditandai selesai jika implementasi dan pengujiannya tersedia.
+Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah implementasi, dokumentasi, dan pengujiannya tersedia.
 
 ## Phase 1 — Core Foundation
-- [x] Konsep local-first: database berjalan di mesin Node.js.
-- [x] API inti: connect, close, get, set, has, delete, update, all, clear.
-- [x] Adapter SQLite sebagai penyimpanan utama.
-- [x] Adapter JSON untuk penyimpanan sederhana.
-- [x] Adapter Memory untuk testing dan data sementara.
+- [x] Local-first API: connect, close, get, set, has, delete, update, all, clear.
+- [x] SQLite sebagai adapter persistent utama.
+- [x] JSON adapter untuk kebutuhan ringan.
+- [x] Memory adapter untuk test dan data sementara.
+- [x] Validasi key, TTL, dan nilai JSON-compatible.
 - [x] TypeScript declarations dasar.
-- [ ] Unit tests dan CI pada Node.js LTS: validasi penuh menunggu matrix terbaru hijau.
+- [ ] Audit lifecycle: reconnect, close berulang, error saat connect, dan penggunaan setelah close.
+- [ ] Full CI matrix Node.js 20/22/24 hijau pada commit terbaru.
 
 ## Phase 2 — Data Operations
-- [x] Collection API untuk namespace users, groups, chats, settings, dan kategori lain.
-- [x] Increment dan decrement dasar.
-- [x] Atomic increment dan update pada setiap adapter dalam batas concurrency adapter.\n- [x] Batch operations dengan rollback saat operasi gagal.\n- [x] Operation-list transaction API.
-- [ ] Push, pull, dan operasi array.
-- [ ] Query/filter/find dengan dokumentasi batasan performa.
-- [x] TTL dan pembersihan data kedaluwarsa saat akses/scan.
+- [x] Collection API dan namespace key.
+- [x] Increment/decrement dengan operasi atomik pada SQLite.
+- [x] Atomic update dan operation-list transaction.
+- [x] Batch operations: set, delete, increment, decrement, update.
+- [x] Rollback batch ketika salah satu operasi gagal.
+- [x] TTL dan expiry handling.
+- [ ] Push, pull, dan operasi array dengan semantics yang jelas.
+- [ ] Query/filter/find dengan batasan performa terdokumentasi.
 - [ ] Pagination dan sorting.
+- [ ] Conditional update / compare-and-set.
 
-## Phase 3 — Reliability
-- [x] SQLite immediate transactions dan batch operations.
-- [x] JSON batch serialized per adapter instance dan file replacement via temporary file.\n- [ ] JSON recovery dan file locking lintas proses (belum mendukung multi-process).
-- [x] SQLite WAL mode dan busy timeout dasar.
-- [ ] Backup, restore, export, dan import.
+## Phase 3 — Reliability & Data Safety
+- [x] SQLite WAL, busy timeout, dan immediate transaction untuk batch.
+- [x] JSON batch queue, temporary file replacement, dan isolasi pembacaan dalam satu adapter instance.
+- [ ] JSON recovery, fsync strategy, dan file locking lintas proses (atau tegaskan batas single-process).
+- [ ] Backup dan restore API yang aman.
+- [ ] Export/import dengan validasi dan format version.
 - [ ] Schema versioning dan migrations.
-- [x] Validasi nilai JSON, key, dan TTL dasar.
-- [ ] Error classes khusus dan penanganan korupsi data.
+- [ ] Error classes stabil dengan error code yang terdokumentasi.
+- [ ] Uji crash/reopen, file corrupt, disk full, permission error, dan SQLite busy.
+- [ ] Audit keamanan path, key, serialisasi, dan data corruption.
 
-## Phase 4 — Bot Integrations
+## Phase 4 — Adapter & Compatibility
+- [ ] Dokumentasikan kontrak custom adapter dan uji adapter conformance.
+- [ ] Audit read-only mode untuk semua operasi mutasi.
+- [ ] Uji SQLite in-memory, file-based, dan concurrent connection.
+- [ ] Uji JSON file compatibility dan recovery.
+- [ ] Tentukan dukungan Node.js LTS dan native dependency support matrix.
+- [ ] Evaluasi CommonJS hanya bila tidak mengorbankan ESM API.
+
+## Phase 5 — Bot Integrations
 - [ ] Contoh integrasi Telegram Bot API.
 - [ ] Contoh integrasi WhatsApp dengan Baileys.
 - [ ] Helper penyimpanan user, group, chat, premium, dan limit.
-- [ ] Multi-bot / multi-instance dengan database terpisah.
+- [ ] Contoh multi-bot dengan database terpisah.
 - [ ] Dokumentasi VPS, Docker, dan hosting dengan persistent disk.
+- [ ] Panduan backup database bot dan graceful shutdown.
 
-## Phase 5 — Developer Experience
-- [x] README dasar dan contoh penggunaan.
-- [ ] API reference lengkap.
-- [ ] TypeScript generics dan tipe adapter yang lebih presisi.
-- [ ] ESM dan kompatibilitas CommonJS bila layak.
-- [ ] Debug logging yang bisa dinonaktifkan.
+## Phase 6 — Developer Experience
+- [ ] README final dan API reference lengkap.
+- [ ] TypeScript generics dan compile-time tests.
+- [ ] Contoh project runnable.
+- [ ] Bot tester / CLI untuk memeriksa adapter dan database.
+- [ ] Debug logging opsional dan hooks.
 - [ ] Benchmark realistis untuk SQLite, JSON, dan Memory.
-- [ ] Contoh project dan bot tester.
-- [ ] Release workflow, changelog, semantic versioning, dan npm publish.
+- [ ] Package contents audit dan `npm pack` test.
+- [ ] Reproducible install dengan lockfile untuk development/CI.
+- [ ] Changelog dan migration guide.
 
-## Phase 6 — Advanced / Optional
-- [ ] Custom adapter interface untuk backend buatan pengguna.
-- [ ] Encryption at rest dengan desain pengelolaan kunci yang aman.
-- [ ] Read-only mode: perlu audit dan test khusus.
-- [ ] Observability hooks dan statistik operasi.
-- [ ] Adapter tambahan hanya jika ada kebutuhan nyata.
+## Phase 7 — Release 1.0.0
+- [ ] Seluruh critical/high priority issue ditutup.
+- [ ] Semua adapter lulus contract test yang sama.
+- [ ] Seluruh CI matrix Node.js yang didukung hijau dari commit final.
+- [ ] Unit, integration, regression, concurrency, and failure-path tests memadai.
+- [ ] TypeScript declarations cocok dengan runtime API.
+- [ ] README, API docs, examples, and limitations lengkap.
+- [ ] Clean install dan package smoke test berhasil dari hasil `npm pack`.
+- [ ] Tidak ada API publik penting yang berubah tanpa migration note.
+- [ ] Version, changelog, license, npm metadata, dan release workflow diaudit.
+- [ ] Uji penggunaan nyata pada bot Telegram dan WhatsApp sebelum tag v1.0.0.
 
-## Prinsip desain
-- Tidak membutuhkan database hosting atau server eksternal untuk mode lokal.
-- SQLite menjadi pilihan utama untuk data persisten; JSON untuk kebutuhan ringan; Memory untuk testing.
-- Jangan mengklaim dukungan multi-process atau high-concurrency tanpa pengujian khusus.
-- Jangan menyimpan kredensial sensitif atau isi sesi autentikasi mentah tanpa proteksi dan dokumentasi yang jelas.
-- Perubahan API harus disertai tests, dokumentasi, dan catatan migrasi.
+## Prinsip stabilitas
+- SQLite adalah rekomendasi untuk aplikasi persisten dan akses multi-connection/process.
+- JSON dan Memory hanya menjanjikan atomicity dalam satu adapter instance; jangan klaim multi-process safety.
+- Jangan menandai fitur selesai hanya karena kodenya ada; test dan dokumentasi wajib ada.
+- Hindari breaking change setelah API v1.0.0 dirilis.
+- Jangan merilis v1.0.0 hanya karena semua fitur sudah dibuat. Release harus melewati seluruh quality gate di atas.
