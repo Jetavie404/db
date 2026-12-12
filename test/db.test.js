@@ -400,6 +400,12 @@ test('json adapter rejects malformed and structurally invalid database files', a
       error instanceof CorruptDatabaseError && /record/i.test(error.message)
     );
 
+    await writeFile(path, JSON.stringify({ user: { value: { ok: true }, expiresAt: 1.5 } }), 'utf8');
+    const invalidExpiry = new JetavieDB({ adapter: 'json', path });
+    await assert.rejects(() => invalidExpiry.connect(), error =>
+      error instanceof CorruptDatabaseError && /record/i.test(error.message)
+    );
+
     await writeFile(path, JSON.stringify({ user: { value: { ok: true }, expiresAt: null } }), 'utf8');
     const valid = new JetavieDB({ adapter: 'json', path });
     await valid.connect();
