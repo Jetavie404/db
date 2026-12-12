@@ -46,6 +46,7 @@ export class JsonAdapter {
 
   async get(key) {
     this.assertConnected();
+    await this.writeQueue;
     const row = this.readRow(key);
     return row ? structuredClone(row.value) : null;
   }
@@ -54,7 +55,7 @@ export class JsonAdapter {
     return (await this.batch([{ type: 'set', key, value, options }]))[0];
   }
 
-  async has(key) { this.assertConnected(); return this.readRow(key) !== null; }
+  async has(key) { this.assertConnected(); await this.writeQueue; return this.readRow(key) !== null; }
 
   async delete(key) {
     return (await this.batch([{ type: 'delete', key }]))[0];
@@ -119,6 +120,7 @@ export class JsonAdapter {
 
   async all(prefix = '') {
     this.assertConnected();
+    await this.writeQueue;
     const result = {};
     let expired = false;
     for (const key of Object.keys(this.store)) {
@@ -135,6 +137,7 @@ export class JsonAdapter {
 
   async clear(prefix = '') {
     this.assertConnected();
+    await this.writeQueue;
     const keys = Object.keys(this.store).filter(key => !prefix || key.startsWith(prefix));
     if (keys.length) await this.batch(keys.map(key => ({ type: 'delete', key })));
   }
