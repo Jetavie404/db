@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { JetavieDB } from '../src/index.js';
+
+test('memory adapter supports core operations and collections', async () => {
+  const db = new JetavieDB({ adapter: 'memory' });
+  await db.connect();
+  await db.set('users:1', { name: 'Test', limit: 10 });
+  assert.deepEqual(await db.get('users:1'), { name: 'Test', limit: 10 });
+  assert.equal(await db.has('users:1'), true);
+  assert.deepEqual(await db.update('users:1', { limit: 20 }), { name: 'Test', limit: 20 });
+  assert.equal(await db.increment('counter'), 1);
+  assert.equal(await db.decrement('counter', 2), -1);
+  const users = db.collection('users');
+  await users.set('2', { name: 'Another' });
+  assert.deepEqual(await users.all(), { 'users:2': { name: 'Another' } });
+  assert.equal(await db.delete('users:1'), true);
+  await db.close();
+});
+
+test('json adapter persists values between instances', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-db-'));
+  const path = join(dir, 'data.json');
+  try {
+    const first = new JetavieDB({ adapter: 'json', path });
+    await first.connect();
+    await first.set('settings', { enabled: true });
+    await first.close();
+
+    const second = new JetavieDB({ adapter: 'json', path });
+    await second.connect();
+    assert.deepEqual(await second.get('settings'), { enabled: true });
+    await second.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('database requires connect and rejects invalid values', async () => {
+  const db = new JetavieDB({ adapter: 'memory' });
+  await assert.rejects(() => db.get('x'), /not connected/i);
+  await db.connect();
+  await assert.rejects(() => db.set('', 1), /key/i);
+  await assert.rejects(() => db.set('x', undefined), /undefined/i);
+  await db.close();
+});
