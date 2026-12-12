@@ -213,7 +213,7 @@ try {
 
 Saat `close()` dipanggil, database berhenti menerima operasi baru dan menunggu operasi yang sudah berjalan sampai selesai sebelum adapter ditutup. Operasi baru selama proses shutdown akan ditolak dengan `DB_NOT_CONNECTED`. Jika `connect()` dipanggil ketika shutdown sedang berlangsung, pemanggilan tersebut menunggu proses penutupan selesai sebelum membuka koneksi kembali.
 
-Pola ini mencegah adapter ditutup di tengah proses baca/tulis yang sedang berjalan. Tetap panggil `close()` saat aplikasi berhenti agar resource SQLite dan antrean penulisan JSON ditutup dengan benar.
+Pola ini mencegah adapter ditutup di tengah proses baca/tulis yang sedang berjalan. Memanggil `close()` dari dalam operasi database yang sama akan ditolak agar tidak terjadi deadlock. Tetap panggil `close()` saat aplikasi berhenti agar resource SQLite dan antrean penulisan JSON ditutup dengan benar.
 
 ## TypeScript
 
