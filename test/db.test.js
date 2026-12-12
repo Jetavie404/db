@@ -585,3 +585,30 @@ test('package self-reference exposes the documented public entry point', async (
   assert.equal(typeof pkg.default, 'function');
   assert.equal(typeof pkg.CorruptDatabaseError, 'function');
 });
+
+test('concurrent reconnect calls share initialization after an in-progress close', async () => {
+  let connects = 0;
+  let closes = 0;
+  const adapter = {
+    async connect() { connects++; },
+    async close() {
+      closes++;
+      await new Promise(resolve => setTimeout(resolve, 20));
+    },
+    async get() { return null; },
+    async set(_key, value) { return value; },
+    async has() { return false; },
+    async delete() { return false; },
+    async all() { return {}; },
+    async clear() {}
+  };
+  const db = new JetavieDB({ adapter });
+  await db.connect();
+  const closing = db.close();
+  const reconnects = await Promise.all([db.connect(), db.connect(), db.connect()]);
+  await closing;
+  assert.ok(reconnects.every(result => result === db));
+  assert.equal(connects, 2, 'only one new adapter initialization should run');
+  assert.equal(closes, 1);
+  await db.close();
+});
