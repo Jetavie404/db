@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { JetavieDB, JsonAdapter, NotConnectedError, ReadOnlyError, UnsupportedOperationError, CorruptDatabaseError } from '../src/index.js';
@@ -849,7 +849,7 @@ test('JSON adapter ignores abandoned temporary files and trusts only the primary
     assert.deepEqual(await readdir(dir), ['data.json', 'data.json.12345.abandoned.tmp']);
     await db.close();
 
-    const persisted = JSON.parse(await (await import('node:fs/promises')).readFile(path, 'utf8'));
+    const persisted = JSON.parse(await readFile(path, 'utf8'));
     assert.equal(persisted.primary.value, 'committed');
   } finally {
     await rm(dir, { recursive: true, force: true });
