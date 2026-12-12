@@ -26,6 +26,10 @@ export class JetavieDB {
   }
 
   async connect() {
+    const lease = this.operationContext.getStore();
+    if (this.closePromise && lease?.database === this && lease.active) {
+      throw new Error('Cannot reconnect the database from inside an active operation during shutdown.');
+    }
     // A connect requested during shutdown must wait until the adapter is fully closed.
     if (this.closePromise) await this.closePromise;
     if (this.connected) return this;
