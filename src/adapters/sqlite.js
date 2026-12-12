@@ -94,7 +94,11 @@ export class SQLiteAdapter {
 
   async has(key) {
     this.assertConnected();
-    return Boolean(this.readRow(key));
+    const present = this.readRow(key) !== null;
+    if (!present && !this.options.readonly) {
+      this.db.prepare('DELETE FROM jetavie_kv WHERE key = ? AND expires_at IS NOT NULL AND expires_at <= ?').run(key, Date.now());
+    }
+    return present;
   }
 
   async delete(key) {
@@ -141,21 +145,35 @@ export class SQLiteAdapter {
 
   async all(prefix = '') {
     this.assertConnected();
-    const rows = prefix
-      ? this.db.prepare('SELECT key, value, expires_at FROM jetavie_kv WHERE substr(key, 1, length(?)) = ?').all(prefix, prefix)
-      : this.db.prepare('SELECT key, value, expires_at FROM jetavie_kv').all();
+    const now = Date.now();
+
+    // Purge expired rows in SQL before reading. This avoids allocating an
+    // intermediate array of every row (and a second array of expired keys).
+    if (!this.options.readonly) {
+      if (prefix) {
+        this.db.prepare(
+          'DELETE FROM jetavie_kv WHERE substr(key, 1, length(?)) = ? AND expires_at IS NOT NULL AND expires_at <= ?'
+        ).run(prefix, prefix, now);
+      } else {
+        this.db.prepare(
+          'DELETE FROM jetavie_kv WHERE expires_at IS NOT NULL AND expires_at <= ?'
+        ).run(now);
+      }
+    }
+
+    const where = prefix
+      ? 'WHERE substr(key, 1, length(?)) = ? AND (expires_at IS NULL OR expires_at > ?)'
+      : 'WHERE expires_at IS NULL OR expires_at > ?';
+    const statement = this.db.prepare(
+      `SELECT key, value, expires_at FROM jetavie_kv ${where}`
+    );
+    const rows = prefix ? statement.iterate(prefix, prefix, now) : statement.iterate(now);
     const result = {};
-    const expired = [];
     for (const row of rows) {
       this.validateExpiresAt(row.expires_at, row.key);
-      if (row.expires_at !== null && row.expires_at <= Date.now()) expired.push(row.key);
-      else Object.defineProperty(result, row.key, {
+      Object.defineProperty(result, row.key, {
         value: this.parseValue(row.value, row.key), enumerable: true, configurable: true, writable: true
       });
-    }
-    if (expired.length && !this.options.readonly) {
-      const remove = this.db.prepare('DELETE FROM jetavie_kv WHERE key = ?');
-      this.db.transaction(keys => keys.forEach(key => remove.run(key)))(expired);
     }
     return result;
   }
