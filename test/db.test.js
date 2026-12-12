@@ -833,3 +833,25 @@ test('SQLite fileMustExist initialization failure can be retried after the file 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+
+test('JSON adapter ignores abandoned temporary files and trusts only the primary file', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-json-stale-temp-'));
+  const path = join(dir, 'data.json');
+  const stale = join(dir, 'data.json.12345.abandoned.tmp');
+  try {
+    await writeFile(path, JSON.stringify({ primary: { value: 'committed', expiresAt: null } }));
+    await writeFile(stale, JSON.stringify({ primary: { value: 'uncommitted', expiresAt: null } }));
+
+    const db = new JetavieDB({ adapter: 'json', path });
+    await db.connect();
+    assert.equal(await db.get('primary'), 'committed');
+    assert.deepEqual(await readdir(dir), ['data.json', 'data.json.12345.abandoned.tmp']);
+    await db.close();
+
+    const persisted = JSON.parse(await (await import('node:fs/promises')).readFile(path, 'utf8'));
+    assert.equal(persisted.primary.value, 'committed');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
