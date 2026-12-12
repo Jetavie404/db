@@ -55,7 +55,7 @@ export class MemoryAdapter {
         if (operation.type === 'set') {
           this.store.set(operation.key, {
             value: structuredClone(operation.value),
-            expiresAt: operation.options?.ttl ? Date.now() + operation.options.ttl : null
+            expiresAt: operation.options?.ttl ? Math.ceil(Date.now() + operation.options.ttl) : null
           });
           results.push(operation.value);
         } else if (operation.type === 'delete') {
