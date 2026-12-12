@@ -222,6 +222,9 @@ test('sqlite readonly mode allows reads and rejects mutations', async () => {
     assert.deepEqual(await readonly.get('config'), { enabled: true });
     await assert.rejects(() => readonly.set('config', { enabled: false }), /read-only/i);
     await assert.rejects(() => readonly.delete('config'), /read-only/i);
+    await assert.rejects(() => readonly.update('config', { enabled: false }), /read-only/i);
+    await assert.rejects(() => readonly.increment('counter'), /read-only/i);
+    await assert.rejects(() => readonly.batch([{ type: 'set', key: 'blocked', value: true }]), /read-only/i);
     await assert.rejects(() => readonly.clear(), /read-only/i);
     await readonly.close();
   } finally {
