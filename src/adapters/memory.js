@@ -47,7 +47,14 @@ export class MemoryAdapter {
 
   async batch(operations) {
     this.assertConnected();
-    const snapshot = new Map([...this.store].map(([key, row]) => [key, structuredClone(row)]));
+    // Keep rollback state only for keys touched by this batch. Cloning the
+    // entire Map made a one-key write O(database size) in both time and memory.
+    const snapshot = new Map();
+    for (const key of new Set(operations.map(operation => operation.key))) {
+      snapshot.set(key, this.store.has(key)
+        ? { exists: true, row: structuredClone(this.store.get(key)) }
+        : { exists: false });
+    }
     const results = [];
     try {
       for (const operation of operations) {
@@ -75,7 +82,10 @@ export class MemoryAdapter {
       }
       return results;
     } catch (error) {
-      this.store = snapshot;
+      for (const [key, previous] of snapshot) {
+        if (previous.exists) this.store.set(key, previous.row);
+        else this.store.delete(key);
+      }
       throw error;
     }
   }
