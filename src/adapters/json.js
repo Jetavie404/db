@@ -51,7 +51,7 @@ export class JsonAdapter {
   }
 
   async persist() {
-    const temporary = `${this.path}.${process.pid}.${randomUUID()} .tmp`.replace(' .tmp', '.tmp');
+    const temporary = `${this.path}.${process.pid}.${randomUUID()}.tmp`;
     const payload = JSON.stringify(this.store, null, 2);
     let handle;
     try {
