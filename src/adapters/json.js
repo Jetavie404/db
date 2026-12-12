@@ -63,7 +63,15 @@ export class JsonAdapter {
   }
 
   async has(key) {
-    return (await this.get(key)) !== null;
+    this.assertConnected();
+    const row = this.store[key];
+    if (!row) return false;
+    if (row.expiresAt && row.expiresAt <= Date.now()) {
+      delete this.store[key];
+      await this.persist();
+      return false;
+    }
+    return true;
   }
 
   async delete(key) {
