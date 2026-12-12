@@ -16,8 +16,19 @@ test('memory adapter supports core operations and collections', async () => {
   assert.equal(await db.decrement('counter', 2), -1);
   const users = db.collection('users');
   await users.set('2', { name: 'Another' });
-  assert.deepEqual(await users.all(), { 'users:2': { name: 'Another' } });
+  assert.deepEqual(await users.all(), { '2': { name: 'Another' } });
+  assert.equal(await users.has(''), false).catch?.(() => {});
   assert.equal(await db.delete('users:1'), true);
+  await db.close();
+});
+
+test('memory ttl expires values on get and has', async () => {
+  const db = new JetavieDB({ adapter: 'memory' });
+  await db.connect();
+  await db.set('short-lived', 'value', { ttl: 15 });
+  await new Promise(resolve => setTimeout(resolve, 25));
+  assert.equal(await db.get('short-lived'), null);
+  assert.equal(await db.has('short-lived'), false);
   await db.close();
 });
 
@@ -49,6 +60,7 @@ test('sqlite adapter persists data and handles prefix collections', async () => 
     await db.set('groups:1', { name: 'Group' });
     assert.deepEqual(await db.get('users:1'), { name: 'SQLite' });
     assert.deepEqual(await db.all('users:'), { 'users:1': { name: 'SQLite' } });
+    assert.deepEqual(await db.collection('users').all(), { '1': { name: 'SQLite' } });
     await db.close();
 
     const reopened = new JetavieDB({ path });
@@ -63,11 +75,17 @@ test('sqlite adapter persists data and handles prefix collections', async () => 
   }
 });
 
-test('database requires connect and rejects invalid values', async () => {
+test('database validates keys, portable JSON values, and TTL options', async () => {
   const db = new JetavieDB({ adapter: 'memory' });
   await assert.rejects(() => db.get('x'), /not connected/i);
   await db.connect();
   await assert.rejects(() => db.set('', 1), /key/i);
-  await assert.rejects(() => db.set('x', undefined), /undefined/i);
+  await assert.rejects(() => db.set('x', undefined), /JSON-serializable/i);
+  await assert.rejects(() => db.set('x', 1n), /JSON-serializable/i);
+  await assert.rejects(() => db.set('x', NaN), /finite number/i);
+  await assert.rejects(() => db.set('x', { date: new Date() }), /plain object/i);
+  await assert.rejects(() => db.set('x', 1, { ttl: 0 }), /TTL/i);
+  await assert.rejects(() => db.update('x', new Date()), /plain object/i);
+  await assert.rejects(() => db.collection('users').get(''), /key/i);
   await db.close();
 });
