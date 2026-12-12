@@ -88,7 +88,7 @@ Data hanya hidup di memori proses dan hilang ketika proses berakhir. Cocok untuk
 
 ### `set(key, value, options?)`
 
-Menyimpan nilai JSON-compatible. Opsi TTL menggunakan milidetik.
+Menyimpan nilai JSON-compatible. Nilai yang disimpan dipisahkan dari object milik pemanggil, dan hasil `get()` tidak membocorkan referensi internal adapter. Opsi TTL menggunakan milidetik.
 
 ```js
 await db.set('session:abc', { userId: '1001' }, { ttl: 60_000 });
