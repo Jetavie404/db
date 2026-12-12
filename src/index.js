@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { SQLiteAdapter } from './adapters/sqlite.js';
 import { JsonAdapter } from './adapters/json.js';
 import { MemoryAdapter } from './adapters/memory.js';
@@ -18,6 +19,10 @@ export class JetavieDB {
     this.connected = false;
     this.connectPromise = null;
     this.closePromise = null;
+    this.closing = false;
+    this.activeOperations = 0;
+    this.operationsDrained = null;
+    this.operationContext = new AsyncLocalStorage();
   }
 
   async connect() {
@@ -44,7 +49,30 @@ export class JetavieDB {
   }
 
   assertConnected() {
-    if (!this.connected) throw new NotConnectedError();
+    if (!this.connected || this.closing) throw new NotConnectedError();
+  }
+
+  runOperation(operation) {
+    // Nested public calls share the parent operation's lease (e.g. export -> all).
+    if (this.operationContext.getStore() === this) return operation();
+    this.assertConnected();
+    this.activeOperations++;
+    return this.operationContext.run(this, async () => {
+      try {
+        return await operation();
+      } finally {
+        this.activeOperations--;
+        if (this.activeOperations === 0 && this.operationsDrained) {
+          this.operationsDrained();
+          this.operationsDrained = null;
+        }
+      }
+    });
+  }
+
+  async waitForOperations() {
+    if (this.activeOperations === 0) return;
+    await new Promise(resolve => { this.operationsDrained = resolve; });
   }
 
   validateKey(key) {
@@ -217,13 +245,19 @@ export class JetavieDB {
 
   async close() {
     if (this.closePromise) return this.closePromise;
+    this.closing = true;
     this.closePromise = (async () => {
-      if (this.connectPromise) {
-        try { await this.connectPromise; } catch { /* Preserve the failed connect result for its caller. */ }
-      }
-      if (this.connected) {
-        await this.adapter.close();
-        this.connected = false;
+      try {
+        if (this.connectPromise) {
+          try { await this.connectPromise; } catch { /* Preserve the failed connect result for its caller. */ }
+        }
+        await this.waitForOperations();
+        if (this.connected) {
+          await this.adapter.close();
+          this.connected = false;
+        }
+      } finally {
+        this.closing = false;
       }
     })();
     try {
@@ -232,6 +266,21 @@ export class JetavieDB {
       this.closePromise = null;
     }
   }
+}
+
+// Lease every public data operation so close() cannot tear down an adapter mid-flight.
+for (const method of [
+  'get', 'set', 'has', 'delete', 'update', 'increment', 'decrement',
+  'batch', 'transaction', 'backup', 'export', 'import', 'all', 'clear'
+]) {
+  const implementation = JetavieDB.prototype[method];
+  Object.defineProperty(JetavieDB.prototype, method, {
+    configurable: true,
+    writable: true,
+    value: function (...args) {
+      return this.runOperation(() => implementation.apply(this, args));
+    }
+  });
 }
 
 export { SQLiteAdapter, JsonAdapter, MemoryAdapter };
