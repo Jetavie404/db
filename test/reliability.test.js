@@ -1,0 +1,98 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { JetavieDB, UnsupportedOperationError } from '../src/index.js';
+
+test('JSON adapter persists absolute TTL expiry across reconnects', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-json-ttl-reopen-'));
+  const path = join(dir, 'data.json');
+  try {
+    const first = new JetavieDB({ adapter: 'json', path });
+    await first.connect();
+    await first.set('still-live', { value: 1 }, { ttl: 1500 });
+    await first.set('will-expire', { value: 2 }, { ttl: 80 });
+    await first.close();
+
+    const second = new JetavieDB({ adapter: 'json', path });
+    await second.connect();
+    assert.deepEqual(await second.get('still-live'), { value: 1 });
+    await new Promise(resolve => setTimeout(resolve, 100));
+    assert.equal(await second.get('will-expire'), null);
+    await second.close();
+
+    const third = new JetavieDB({ adapter: 'json', path });
+    await third.connect();
+    assert.deepEqual(await third.get('still-live'), { value: 1 });
+    assert.equal(await third.has('will-expire'), false);
+    await third.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+function createCustomAdapter() {
+  const values = new Map();
+  let connected = false;
+  return {
+    async connect() { connected = true; return this; },
+    async close() { connected = false; },
+    assertConnected() {
+      if (!connected) throw new Error('fixture adapter is not connected');
+    },
+    async get(key) { this.assertConnected(); return values.has(key) ? structuredClone(values.get(key)) : null; },
+    async set(key, value) { this.assertConnected(); values.set(key, structuredClone(value)); return value; },
+    async has(key) { this.assertConnected(); return values.has(key); },
+    async delete(key) { this.assertConnected(); return values.delete(key); },
+    async all(prefix = '') {
+      this.assertConnected();
+      return Object.fromEntries([...values].filter(([key]) => key.startsWith(prefix)).map(([key, value]) => [key, structuredClone(value)]));
+    },
+    async clear(prefix = '') {
+      this.assertConnected();
+      for (const key of values.keys()) if (key.startsWith(prefix)) values.delete(key);
+    }
+  };
+}
+
+test('custom adapter satisfies the required CRUD lifecycle contract', async () => {
+  const adapter = createCustomAdapter();
+  const db = new JetavieDB({ adapter });
+  await db.connect();
+  assert.equal(await db.set('users:1', { name: 'A' }), undefined === null ? null : { name: 'A' });
+  assert.deepEqual(await db.get('users:1'), { name: 'A' });
+  assert.equal(await db.has('users:1'), true);
+  assert.deepEqual(await db.all('users:'), { 'users:1': { name: 'A' } });
+  assert.equal(await db.delete('users:1'), true);
+  assert.equal(await db.has('users:1'), false);
+  await db.set('groups:1', { name: 'B' });
+  await db.clear('groups:');
+  assert.deepEqual(await db.all(), {});
+  await db.close();
+  await assert.rejects(() => db.get('users:1'), /not connected/i);
+});
+
+test('custom adapter without batch rejects atomic operations with a typed error', async () => {
+  const db = new JetavieDB({ adapter: createCustomAdapter() });
+  await db.connect();
+  await assert.rejects(
+    () => db.batch([{ type: 'set', key: 'x', value: 1 }]),
+    error => error instanceof UnsupportedOperationError && error.code === 'DB_UNSUPPORTED_OPERATION'
+  );
+  await assert.rejects(
+    () => db.import({ format: '@jetavie/db', version: 1, data: { x: 1 } }),
+    error => error instanceof UnsupportedOperationError && error.code === 'DB_UNSUPPORTED_OPERATION'
+  );
+  await db.close();
+});
+
+test('custom adapter runtime failures propagate without being swallowed', async () => {
+  const adapter = createCustomAdapter();
+  const expected = new Error('simulated adapter read failure');
+  adapter.get = async () => { throw expected; };
+  const db = new JetavieDB({ adapter });
+  await db.connect();
+  await assert.rejects(() => db.get('key'), error => error === expected);
+  await db.close();
+});
