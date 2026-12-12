@@ -63,7 +63,7 @@ const db = new JetavieDB({
 });
 ```
 
-SQLite adalah pilihan utama untuk data persisten. Adapter mengaktifkan WAL dan foreign keys pada mode tulis. Opsi `readonly: true` membuka database hanya-baca; `fileMustExist: true` mencegah pembuatan file baru. Kedua opsi tersebut hanya berlaku untuk SQLite.
+SQLite adalah pilihan utama untuk data persisten. Adapter mengaktifkan WAL dan foreign keys pada mode tulis. Opsi `timeout` mengatur busy timeout dalam milidetik (default 5000, integer aman non-negatif); `readonly: true` membuka database hanya-baca; `fileMustExist: true` mencegah pembuatan file baru. Opsi tersebut hanya berlaku untuk SQLite. Jika koneksi lain menahan write lock melebihi timeout, operasi akan gagal dengan error SQLite `SQLITE_BUSY` dan tidak akan diulang otomatis oleh library.
 
 ### JSON
 
