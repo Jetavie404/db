@@ -114,7 +114,14 @@ export class JsonAdapter {
   async batch(operations) {
     this.assertConnected();
     const execute = async () => {
-      const snapshot = structuredClone(this.store);
+      // Snapshot only touched keys to keep small writes independent of the
+      // total database size in both CPU and peak memory.
+      const snapshot = new Map();
+      for (const key of new Set(operations.map(operation => operation.key))) {
+        snapshot.set(key, Object.hasOwn(this.store, key)
+          ? { exists: true, row: structuredClone(this.store[key]) }
+          : { exists: false });
+      }
       const results = [];
       try {
         for (const operation of operations) {
@@ -151,7 +158,15 @@ export class JsonAdapter {
         await this.persist();
         return results;
       } catch (error) {
-        this.store = snapshot;
+        for (const [key, previous] of snapshot) {
+          if (previous.exists) {
+            Object.defineProperty(this.store, key, {
+              value: previous.row, enumerable: true, configurable: true, writable: true
+            });
+          } else {
+            delete this.store[key];
+          }
+        }
         throw error;
       }
     };
