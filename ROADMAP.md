@@ -9,20 +9,20 @@ Roadmap pengembangan `@jetavie/db`. Item hanya ditandai selesai jika implementas
 - [x] Adapter JSON untuk penyimpanan sederhana.
 - [x] Adapter Memory untuk testing dan data sementara.
 - [x] TypeScript declarations dasar.
-- [ ] Unit tests dan CI pada Node.js LTS: menunggu seluruh matrix CI hijau.
+- [ ] Unit tests dan CI pada Node.js LTS: validasi penuh menunggu matrix terbaru hijau.
 
 ## Phase 2 — Data Operations
 - [x] Collection API untuk namespace users, groups, chats, settings, dan kategori lain.
 - [x] Increment dan decrement dasar.
-- [ ] Increment/update atomik untuk operasi bersamaan.
+- [x] Atomic increment dan update pada setiap adapter dalam batas concurrency adapter.\n- [x] Batch operations dengan rollback saat operasi gagal.\n- [x] Operation-list transaction API.
 - [ ] Push, pull, dan operasi array.
 - [ ] Query/filter/find dengan dokumentasi batasan performa.
 - [x] TTL dan pembersihan data kedaluwarsa saat akses/scan.
 - [ ] Pagination dan sorting.
 
 ## Phase 3 — Reliability
-- [ ] SQLite transactions dan batch operations.
-- [ ] Atomic JSON writes, recovery, dan file locking lintas proses.
+- [x] SQLite immediate transactions dan batch operations.
+- [x] JSON batch serialized per adapter instance dan file replacement via temporary file.\n- [ ] JSON recovery dan file locking lintas proses (belum mendukung multi-process).
 - [x] SQLite WAL mode dan busy timeout dasar.
 - [ ] Backup, restore, export, dan import.
 - [ ] Schema versioning dan migrations.
