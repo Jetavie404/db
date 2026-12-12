@@ -228,3 +228,26 @@ test('sqlite readonly mode allows reads and rejects mutations', async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('adapters support repeated connect, close, and reconnect lifecycle', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-lifecycle-'));
+  try {
+    for (const adapter of ['memory', 'json', 'sqlite']) {
+      const db = new JetavieDB({
+        adapter,
+        path: adapter === 'json' ? join(dir, 'life.json') : join(dir, 'life.db')
+      });
+      await db.connect();
+      await db.connect();
+      await db.set('lifecycle', { ready: true });
+      await db.close();
+      await db.close();
+      await assert.rejects(() => db.get('lifecycle'), /not connected/i);
+      await db.connect();
+      assert.deepEqual(await db.get('lifecycle'), { ready: true });
+      await db.close();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
