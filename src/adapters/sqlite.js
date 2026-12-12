@@ -90,7 +90,9 @@ export class SQLiteAdapter {
       if (row.expires_at && row.expires_at <= Date.now()) {
         expired.push(row.key);
       } else {
-        result[row.key] = JSON.parse(row.value);
+        Object.defineProperty(result, row.key, {
+          value: JSON.parse(row.value), enumerable: true, configurable: true, writable: true
+        });
       }
     }
     if (expired.length && !this.options.readonly) {
