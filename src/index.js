@@ -277,7 +277,7 @@ for (const method of [
   Object.defineProperty(JetavieDB.prototype, method, {
     configurable: true,
     writable: true,
-    value: function (...args) {
+    value: async function (...args) {
       return this.runOperation(() => implementation.apply(this, args));
     }
   });
