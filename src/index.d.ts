@@ -6,21 +6,26 @@ export interface JetavieDBOptions {
   fileMustExist?: boolean;
 }
 
-export interface SetOptions {
-  /** TTL in milliseconds. */
-  ttl?: number;
-}
-
+export interface SetOptions { /** TTL in milliseconds. */ ttl?: number; }
 export interface StorageAdapter {
   connect(): Promise<unknown>;
   get(key: string): Promise<unknown | null>;
   set(key: string, value: unknown, options?: SetOptions): Promise<unknown>;
   has(key: string): Promise<boolean>;
   delete(key: string): Promise<boolean>;
+  update?(key: string, patch: Record<string, unknown>): Promise<unknown>;
+  increment?(key: string, amount?: number): Promise<number>;
+  batch?(operations: BatchOperation[]): Promise<unknown[]>;
   all(prefix?: string): Promise<Record<string, unknown>>;
   clear(prefix?: string): Promise<void>;
   close(): Promise<void>;
 }
+
+export type BatchOperation =
+  | { type: 'set'; key: string; value: unknown; options?: SetOptions }
+  | { type: 'delete'; key: string }
+  | { type: 'increment' | 'decrement'; key: string; amount?: number }
+  | { type: 'update'; key: string; patch: Record<string, unknown> };
 
 export declare class JetavieDB {
   constructor(options?: JetavieDBOptions);
@@ -32,6 +37,9 @@ export declare class JetavieDB {
   update<T extends Record<string, unknown>>(key: string, patch: Partial<T>): Promise<T>;
   increment(key: string, amount?: number): Promise<number>;
   decrement(key: string, amount?: number): Promise<number>;
+  batch(operations: BatchOperation[]): Promise<unknown[]>;
+  /** Runs a list of operations atomically. This is an operation-list transaction, not an async callback transaction. */
+  transaction(operations: BatchOperation[]): Promise<unknown[]>;
   all<T = unknown>(prefix?: string): Promise<Record<string, T>>;
   clear(prefix?: string): Promise<void>;
   collection<T = unknown>(name: string): {
@@ -40,6 +48,10 @@ export declare class JetavieDB {
     has(key: string): Promise<boolean>;
     delete(key: string): Promise<boolean>;
     update(key: string, patch: Partial<T>): Promise<T>;
+    increment(key: string, amount?: number): Promise<number>;
+    decrement(key: string, amount?: number): Promise<number>;
+    batch(operations: BatchOperation[]): Promise<unknown[]>;
+    transaction(operations: BatchOperation[]): Promise<unknown[]>;
     all(): Promise<Record<string, T>>;
     clear(): Promise<void>;
   };
@@ -53,6 +65,9 @@ export declare class SQLiteAdapter implements StorageAdapter {
   set(key: string, value: unknown, options?: SetOptions): Promise<unknown>;
   has(key: string): Promise<boolean>;
   delete(key: string): Promise<boolean>;
+  update(key: string, patch: Record<string, unknown>): Promise<unknown>;
+  increment(key: string, amount?: number): Promise<number>;
+  batch(operations: BatchOperation[]): Promise<unknown[]>;
   all(prefix?: string): Promise<Record<string, unknown>>;
   clear(prefix?: string): Promise<void>;
   close(): Promise<void>;
@@ -65,6 +80,9 @@ export declare class JsonAdapter implements StorageAdapter {
   set(key: string, value: unknown, options?: SetOptions): Promise<unknown>;
   has(key: string): Promise<boolean>;
   delete(key: string): Promise<boolean>;
+  update(key: string, patch: Record<string, unknown>): Promise<unknown>;
+  increment(key: string, amount?: number): Promise<number>;
+  batch(operations: BatchOperation[]): Promise<unknown[]>;
   all(prefix?: string): Promise<Record<string, unknown>>;
   clear(prefix?: string): Promise<void>;
   close(): Promise<void>;
@@ -76,6 +94,9 @@ export declare class MemoryAdapter implements StorageAdapter {
   set(key: string, value: unknown, options?: SetOptions): Promise<unknown>;
   has(key: string): Promise<boolean>;
   delete(key: string): Promise<boolean>;
+  update(key: string, patch: Record<string, unknown>): Promise<unknown>;
+  increment(key: string, amount?: number): Promise<number>;
+  batch(operations: BatchOperation[]): Promise<unknown[]>;
   all(prefix?: string): Promise<Record<string, unknown>>;
   clear(prefix?: string): Promise<void>;
   close(): Promise<void>;
