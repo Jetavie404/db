@@ -31,8 +31,12 @@ export function validateSetOptions(options = {}) {
       (Object.getPrototypeOf(options) !== Object.prototype && Object.getPrototypeOf(options) !== null)) {
     throw new TypeError('Set options must be a plain object.');
   }
-  if (options.ttl !== undefined && (!Number.isFinite(options.ttl) || options.ttl <= 0)) {
-    throw new TypeError('TTL must be a finite number greater than 0 milliseconds.');
+  if (options.ttl !== undefined && (
+    !Number.isFinite(options.ttl) ||
+    options.ttl <= 0 ||
+    !Number.isSafeInteger(Math.ceil(Date.now() + options.ttl))
+  )) {
+    throw new TypeError('TTL must be positive and produce a safe millisecond expiry timestamp.');
   }
   return options;
 }
