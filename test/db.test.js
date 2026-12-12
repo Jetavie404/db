@@ -99,6 +99,7 @@ test('TTL works consistently across all adapters', async () => {
         path: adapter === 'json' ? join(dir, 'ttl.json') : join(dir, 'ttl.db')
       });
       await db.connect();
+      await db.clear('nothing:');
       await db.set('expires', { ok: true }, { ttl: 20 });
       await new Promise(resolve => setTimeout(resolve, 35));
       assert.equal(await db.get('expires'), null, `${adapter} get should hide expired values`);
