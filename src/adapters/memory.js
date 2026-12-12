@@ -4,59 +4,87 @@ export class MemoryAdapter {
     this.connected = false;
   }
 
-  async connect() {
-    this.connected = true;
-    return this;
-  }
-
+  async connect() { this.connected = true; return this; }
   assertConnected() {
     if (!this.connected) throw new Error('Database is not connected. Call connect() first.');
   }
 
-  async get(key) {
-    this.assertConnected();
+  readRow(key) {
     const row = this.store.get(key);
     if (!row) return null;
     if (row.expiresAt && row.expiresAt <= Date.now()) {
       this.store.delete(key);
       return null;
     }
-    return structuredClone(row.value);
+    return row;
+  }
+
+  async get(key) {
+    this.assertConnected();
+    const row = this.readRow(key);
+    return row ? structuredClone(row.value) : null;
   }
 
   async set(key, value, options = {}) {
-    this.assertConnected();
-    const expiresAt = options.ttl ? Date.now() + options.ttl : null;
-    this.store.set(key, { value: structuredClone(value), expiresAt });
-    return value;
+    return (await this.batch([{ type: 'set', key, value, options }]))[0];
   }
 
-  async has(key) {
-    this.assertConnected();
-    const row = this.store.get(key);
-    if (!row) return false;
-    if (row.expiresAt && row.expiresAt <= Date.now()) {
-      this.store.delete(key);
-      return false;
-    }
-    return true;
-  }
+  async has(key) { this.assertConnected(); return this.readRow(key) !== null; }
 
   async delete(key) {
+    return (await this.batch([{ type: 'delete', key }]))[0];
+  }
+
+  async increment(key, amount = 1) {
+    return (await this.batch([{ type: 'increment', key, amount }]))[0];
+  }
+
+  async update(key, patch) {
+    return (await this.batch([{ type: 'update', key, patch }]))[0];
+  }
+
+  async batch(operations) {
     this.assertConnected();
-    return this.store.delete(key);
+    const snapshot = new Map([...this.store].map(([key, row]) => [key, structuredClone(row)]));
+    const results = [];
+    try {
+      for (const operation of operations) {
+        const current = this.readRow(operation.key);
+        if (operation.type === 'set') {
+          this.store.set(operation.key, {
+            value: structuredClone(operation.value),
+            expiresAt: operation.options?.ttl ? Date.now() + operation.options.ttl : null
+          });
+          results.push(operation.value);
+        } else if (operation.type === 'delete') {
+          results.push(this.store.delete(operation.key));
+        } else if (operation.type === 'increment') {
+          if (current && typeof current.value !== 'number') throw new TypeError('Stored value is not a number.');
+          const next = (current?.value ?? 0) + operation.amount;
+          if (!Number.isFinite(next)) throw new RangeError('Numeric result must be finite.');
+          this.store.set(operation.key, { value: next, expiresAt: current?.expiresAt ?? null });
+          results.push(next);
+        } else if (operation.type === 'update') {
+          const base = current?.value && typeof current.value === 'object' && !Array.isArray(current.value) ? current.value : {};
+          const next = { ...base, ...operation.patch };
+          this.store.set(operation.key, { value: structuredClone(next), expiresAt: current?.expiresAt ?? null });
+          results.push(next);
+        }
+      }
+      return results;
+    } catch (error) {
+      this.store = snapshot;
+      throw error;
+    }
   }
 
   async all(prefix = '') {
     this.assertConnected();
     const result = {};
-    for (const [key, row] of this.store) {
+    for (const [key] of this.store) {
       if (prefix && !key.startsWith(prefix)) continue;
-      if (row.expiresAt && row.expiresAt <= Date.now()) {
-        this.store.delete(key);
-        continue;
-      }
-      Object.defineProperty(result, key, {
+      const row = this.readRow(key);
+      if (row) Object.defineProperty(result, key, {
         value: structuredClone(row.value), enumerable: true, configurable: true, writable: true
       });
     }
@@ -65,12 +93,8 @@ export class MemoryAdapter {
 
   async clear(prefix = '') {
     this.assertConnected();
-    for (const key of this.store.keys()) {
-      if (!prefix || key.startsWith(prefix)) this.store.delete(key);
-    }
+    for (const key of this.store.keys()) if (!prefix || key.startsWith(prefix)) this.store.delete(key);
   }
 
-  async close() {
-    this.connected = false;
-  }
+  async close() { this.connected = false; }
 }
