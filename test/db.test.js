@@ -771,3 +771,62 @@ test('sqlite reports invalid expiry metadata as a typed corruption error', async
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+
+test('SQLite busy timeout is honored when another connection holds a write lock', async () => {
+  const Database = (await import('better-sqlite3')).default;
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-sqlite-busy-'));
+  const path = join(dir, 'busy.db');
+  const first = new JetavieDB({ path });
+  const second = new JetavieDB({ path, timeout: 60 });
+  let lock;
+  try {
+    await Promise.all([first.connect(), second.connect()]);
+    await first.set('ready', true);
+    lock = new Database(path, { timeout: 60 });
+    lock.exec('BEGIN IMMEDIATE');
+
+    const started = Date.now();
+    await assert.rejects(
+      () => second.set('blocked', true),
+      error => error && error.code === 'SQLITE_BUSY'
+    );
+    assert.ok(Date.now() - started >= 40, 'SQLite should wait close to the configured busy timeout');
+    assert.equal(await first.get('blocked'), null);
+  } finally {
+    if (lock?.inTransaction) lock.exec('ROLLBACK');
+    lock?.close();
+    await Promise.all([first.close(), second.close()]);
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('SQLite timeout rejects invalid configuration', () => {
+  for (const timeout of [-1, 1.5, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.throws(
+      () => new JetavieDB({ timeout }),
+      error => error instanceof RangeError && /timeout/i.test(error.message)
+    );
+  }
+  assert.doesNotThrow(() => new JetavieDB({ timeout: 0 }));
+});
+
+test('SQLite fileMustExist initialization failure can be retried after the file is created', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-sqlite-init-retry-'));
+  const path = join(dir, 'created-later.db');
+  const db = new JetavieDB({ path, fileMustExist: true });
+  try {
+    await assert.rejects(() => db.connect());
+    const creator = new JetavieDB({ path });
+    await creator.connect();
+    await creator.set('created', true);
+    await creator.close();
+
+    await db.connect();
+    assert.equal(await db.get('created'), true);
+    await db.close();
+  } finally {
+    await db.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
