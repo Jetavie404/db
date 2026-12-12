@@ -88,7 +88,7 @@ Memory data is lost when the process exits. JSON is intended for lightweight wor
 | `delete(key)` | Delete a key |
 | `update(key, patch)` | Shallow-merge an object into the existing object |
 | `increment(key, amount?)` | Increase a numeric value |
-| `decrement(key, amount?)` | Decrease a numeric value |
+| `decrement(key, amount?)` | Decrease a numeric value |\n| `batch(operations)` | Apply a group of operations atomically |\n| `transaction(operations)` | Alias for an atomic operation-list transaction |
 | `all(prefix?)` | Get all values, optionally filtered by key prefix |
 | `clear(prefix?)` | Delete all values, optionally filtered by key prefix |
 | `collection(name)` | Create a namespaced collection |
@@ -117,7 +117,7 @@ console.log(await users.all());
 // { '628123456789': { premium: true, limit: 200 } }
 ```
 
-Collections namespace keys internally using the `name:` prefix. Their `all()` method returns IDs without the collection prefix.
+Collections namespace keys internally using the `name:` prefix. Their `all()` method returns IDs without the collection prefix. Collections also expose `increment()`, `decrement()`, `batch()`, and `transaction()`.
 
 ## Telegram and WhatsApp bot usage
 
