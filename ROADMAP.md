@@ -11,7 +11,7 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 - [x] TypeScript declarations dasar.
 - [x] Audit lifecycle dasar: concurrent connect disatukan, close idempotent, kegagalan connect dibersihkan, reconnect diuji, dan reconnect bersamaan setelah shutdown diserialisasi.
 - [x] Audit lifecycle aktif: operasi yang sudah berjalan ditunggu, operasi baru ditolak saat shutdown, nested call berbagi lease, konteks detached kedaluwarsa, reconnect menunggu close, dan close dari dalam operasi ditolak agar tidak deadlock.
-- [x] Full CI matrix Node.js 20/22/24 hijau pada commit 7bcb6d3; tetap wajib dijalankan ulang pada commit final sebelum rilis.
+- [x] Full CI matrix Node.js 20/22/24 hijau pada commit c2a9f5b; tetap wajib dijalankan ulang pada commit final sebelum rilis.
 
 ## Phase 2 — Data Operations
 - [x] Collection API dan namespace key.
@@ -19,7 +19,7 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 - [x] Atomic update dan operation-list transaction.
 - [x] Batch operations: set, delete, increment, decrement, update.
 - [x] Rollback batch ketika salah satu operasi gagal.
-- [x] TTL dan expiry handling.
+- [x] TTL dan expiry handling, termasuk batas timestamp aman dan preservasi TTL saat update/increment.
 - [ ] Push, pull, dan operasi array dengan semantics yang jelas.
 - [ ] Query/filter/find dengan batasan performa terdokumentasi.
 - [ ] Pagination dan sorting.
@@ -36,7 +36,8 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 - [ ] Schema versioning dan migrations.
 - [x] Error classes stabil untuk lifecycle, read-only, dan unsupported atomic batch dengan error code terdokumentasi.
 - [x] Uji simulated JSON persistence failure, rollback state, dan pemulihan write queue.
-- [ ] Uji crash/reopen, disk full, permission error, dan SQLite busy (file corruption sudah diuji).
+- [x] Deteksi nilai SQLite rusak dan expiry metadata tidak valid dengan `DB_CORRUPT_DATABASE`.
+- [ ] Uji crash/reopen, disk full, permission error, dan SQLite busy.
 - [ ] Audit keamanan path, key, serialisasi, dan data corruption.
 
 ## Phase 4 — Adapter & Compatibility
@@ -67,7 +68,7 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 - [ ] Debug logging opsional dan hooks.
 - [ ] Benchmark realistis untuk SQLite, JSON, dan Memory.
 - [x] Package contents audit, `npm pack --dry-run`, clean install tarball, dan runtime smoke test di CI.
-- [x] Tambahkan package self-reference smoke test untuk public entry point.
+- [x] Tambahkan package self-reference dan named-export smoke test untuk public entry point.
 - [ ] Reproducible install dengan package-lock dan `npm ci` untuk development/CI.
 - [ ] Changelog dan migration guide.
 
