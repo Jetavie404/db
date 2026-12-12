@@ -122,16 +122,16 @@ export class JsonAdapter {
     this.assertConnected();
     await this.writeQueue;
     const result = {};
-    let expired = false;
+    const expiredKeys = [];
     for (const key of Object.keys(this.store)) {
       if (prefix && !key.startsWith(prefix)) continue;
       const row = this.readRow(key);
-      if (!row) { expired = true; continue; }
+      if (!row) { expiredKeys.push(key); continue; }
       Object.defineProperty(result, key, {
         value: structuredClone(row.value), enumerable: true, configurable: true, writable: true
       });
     }
-    if (expired) await this.writeQueue.then(() => this.persist());
+    if (expiredKeys.length) await this.batch(expiredKeys.map(key => ({ type: 'delete', key })));
     return result;
   }
 
