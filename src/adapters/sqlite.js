@@ -139,6 +139,23 @@ export class SQLiteAdapter {
     else this.db.prepare('DELETE FROM jetavie_kv WHERE substr(key, 1, length(?)) = ?').run(prefix, prefix);
   }
 
+  async backup(destination, options = {}) {
+    this.assertConnected();
+    if (typeof destination !== 'string' || !destination.trim()) {
+      throw new TypeError('Backup destination must be a non-empty file path.');
+    }
+    if (!options || typeof options !== 'object' || Array.isArray(options) ||
+        (Object.getPrototypeOf(options) !== Object.prototype && Object.getPrototypeOf(options) !== null)) {
+      throw new TypeError('Backup options must be a plain object.');
+    }
+    const target = resolve(destination);
+    if (this.path !== ':memory:' && target === this.path) {
+      throw new TypeError('Backup destination must not be the source database file.');
+    }
+    await mkdir(dirname(target), { recursive: true });
+    return this.db.backup(target, options);
+  }
+
   async close() {
     if (this.db) { this.db.close(); this.db = null; }
   }
