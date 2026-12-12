@@ -32,10 +32,10 @@ test('JSON adapter persists absolute TTL expiry across reconnects', async () => 
   }
 });
 
-function createCustomAdapter() {
+function createCustomAdapter({ withBatch = false } = {}) {
   const values = new Map();
   let connected = false;
-  return {
+  const adapter = {
     async connect() { connected = true; return this; },
     async close() { connected = false; },
     assertConnected() {
@@ -54,6 +54,40 @@ function createCustomAdapter() {
       for (const key of values.keys()) if (key.startsWith(prefix)) values.delete(key);
     }
   };
+  if (withBatch) {
+    adapter.batch = async operations => {
+      adapter.assertConnected();
+      const snapshot = new Map([...values].map(([key, value]) => [key, structuredClone(value)]));
+      try {
+        return operations.map(operation => {
+          const current = values.has(operation.key) ? values.get(operation.key) : null;
+          if (operation.type === 'set') {
+            values.set(operation.key, structuredClone(operation.value));
+            return operation.value;
+          }
+          if (operation.type === 'delete') return values.delete(operation.key);
+          if (operation.type === 'increment') {
+            if (current !== null && typeof current !== 'number') throw new TypeError('Stored value is not a number.');
+            const next = (current ?? 0) + operation.amount;
+            if (!Number.isFinite(next)) throw new RangeError('Numeric result must be finite.');
+            values.set(operation.key, next);
+            return next;
+          }
+          if (operation.type === 'update') {
+            const base = current && typeof current === 'object' && !Array.isArray(current) ? current : {};
+            const next = { ...base, ...operation.patch };
+            values.set(operation.key, structuredClone(next));
+            return next;
+          }
+        });
+      } catch (error) {
+        values.clear();
+        for (const [key, value] of snapshot) values.set(key, value);
+        throw error;
+      }
+    };
+  }
+  return adapter;
 }
 
 test('custom adapter satisfies the required CRUD lifecycle contract', async () => {
@@ -94,5 +128,29 @@ test('custom adapter runtime failures propagate without being swallowed', async 
   const db = new JetavieDB({ adapter });
   await db.connect();
   await assert.rejects(() => db.get('key'), error => error === expected);
+  await db.close();
+});
+
+
+test('custom adapter batch contract supports atomic operations and rollback', async () => {
+  const db = new JetavieDB({ adapter: createCustomAdapter({ withBatch: true }) });
+  await db.connect();
+
+  const results = await db.batch([
+    { type: 'set', key: 'counter', value: 2 },
+    { type: 'increment', key: 'counter', amount: 3 },
+    { type: 'set', key: 'profile', value: { active: false } },
+    { type: 'update', key: 'profile', patch: { active: true } }
+  ]);
+  assert.deepEqual(results, [2, 5, { active: false }, { active: true }]);
+  assert.equal(await db.get('counter'), 5);
+  assert.deepEqual(await db.get('profile'), { active: true });
+
+  await assert.rejects(() => db.batch([
+    { type: 'set', key: 'must-rollback', value: true },
+    { type: 'increment', key: 'profile', amount: 1 }
+  ]), /not a number/i);
+  assert.equal(await db.has('must-rollback'), false);
+  assert.deepEqual(await db.get('profile'), { active: true });
   await db.close();
 });
