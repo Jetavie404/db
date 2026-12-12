@@ -53,9 +53,17 @@ export class SQLiteAdapter {
     }
   }
 
+  validateExpiresAt(expiresAt, key) {
+    if (expiresAt !== null && (!Number.isSafeInteger(expiresAt) || expiresAt <= 0)) {
+      throw new CorruptDatabaseError(`Stored SQLite expiry metadata for key "${key}" is invalid.`);
+    }
+  }
+
   readRow(key) {
     const row = this.db.prepare('SELECT value, expires_at FROM jetavie_kv WHERE key = ?').get(key);
-    if (!row || (row.expires_at && row.expires_at <= Date.now())) return null;
+    if (!row) return null;
+    this.validateExpiresAt(row.expires_at, key);
+    if (row.expires_at !== null && row.expires_at <= Date.now()) return null;
     return { value: this.parseValue(row.value, key), expiresAt: row.expires_at };
   }
 
@@ -135,7 +143,8 @@ export class SQLiteAdapter {
     const result = {};
     const expired = [];
     for (const row of rows) {
-      if (row.expires_at && row.expires_at <= Date.now()) expired.push(row.key);
+      this.validateExpiresAt(row.expires_at, row.key);
+      if (row.expires_at !== null && row.expires_at <= Date.now()) expired.push(row.key);
       else Object.defineProperty(result, row.key, {
         value: this.parseValue(row.value, row.key), enumerable: true, configurable: true, writable: true
       });
