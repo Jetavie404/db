@@ -28,3 +28,40 @@ test('a failed adapter close can be retried without losing the connection state'
   assert.equal(closeAttempts, 2);
   await assert.rejects(() => db.get('closed'), error => error.code === 'DB_NOT_CONNECTED');
 });
+
+test('completed operation contexts cannot bypass shutdown checks in detached tasks', async () => {
+  let db;
+  let detachedResult;
+  const detachedFinished = new Promise(resolve => {
+    const adapter = {
+      async connect() {},
+      async close() {},
+      async get(key) {
+        if (key === 'start') {
+          setImmediate(async () => {
+            try {
+              await db.get('detached');
+              detachedResult = 'resolved';
+            } catch (error) {
+              detachedResult = error.code;
+            }
+            resolve();
+          });
+        }
+        return key;
+      },
+      async set(_key, value) { return value; },
+      async has() { return false; },
+      async delete() { return false; },
+      async all() { return {}; },
+      async clear() {}
+    };
+    db = new JetavieDB({ adapter });
+  });
+
+  await db.connect();
+  assert.equal(await db.get('start'), 'start');
+  await db.close();
+  await detachedFinished;
+  assert.equal(detachedResult, 'DB_NOT_CONNECTED');
+});
