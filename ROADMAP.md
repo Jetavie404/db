@@ -40,7 +40,7 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 ## Phase 4 — Adapter & Compatibility
 - [ ] Dokumentasikan kontrak custom adapter dan uji adapter conformance.
 - [x] Audit read-only mode untuk semua operasi mutasi dan penolakan opsi SQLite-only pada adapter lain.
-- [x] Uji SQLite file-based dan concurrent connection.\n- [ ] Tambahkan cakupan SQLite in-memory dan kegagalan inisialisasi SQLite.
+- [x] Uji SQLite file-based dan concurrent connection.\n- [x] Tambahkan cakupan SQLite in-memory dan deteksi nilai SQLite yang korup dengan typed error.\n- [ ] Tambahkan pengujian permission, disk penuh, dan kegagalan inisialisasi SQLite.
 - [ ] Uji JSON file compatibility dan recovery.
 - [ ] Tentukan dukungan Node.js LTS dan native dependency support matrix.
 - [ ] Evaluasi CommonJS hanya bila tidak mengorbankan ESM API.
@@ -60,7 +60,7 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 - [ ] Bot tester / CLI untuk memeriksa adapter dan database.
 - [ ] Debug logging opsional dan hooks.
 - [ ] Benchmark realistis untuk SQLite, JSON, dan Memory.
-- [ ] Package contents audit dan `npm pack` test.
+- [ ] Package contents audit dan `npm pack` test.\n- [x] Tambahkan package self-reference smoke test untuk public entry point.
 - [ ] Reproducible install dengan lockfile untuk development/CI.
 - [ ] Changelog dan migration guide.
 
