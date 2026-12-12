@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { JetavieDB, NotConnectedError, ReadOnlyError, UnsupportedOperationError } from '../src/index.js';
+import { JetavieDB, NotConnectedError, ReadOnlyError, UnsupportedOperationError, CorruptDatabaseError } from '../src/index.js';
 
 test('memory adapter supports core operations and collections', async () => {
   const db = new JetavieDB({ adapter: 'memory' });
@@ -381,4 +381,31 @@ test('import rejects invalid options without mutating existing data', async () =
   assert.equal(await db.get('preserve'), true);
   assert.equal(await db.has('replace'), false);
   await db.close();
+});
+
+
+test('json adapter rejects malformed and structurally invalid database files', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-json-corrupt-'));
+  const path = join(dir, 'corrupt.json');
+  try {
+    await writeFile(path, '{"broken": ', 'utf8');
+    const malformed = new JetavieDB({ adapter: 'json', path });
+    await assert.rejects(() => malformed.connect(), error =>
+      error instanceof CorruptDatabaseError && error.code === 'DB_CORRUPT_DATABASE'
+    );
+
+    await writeFile(path, JSON.stringify({ user: { expiresAt: null } }), 'utf8');
+    const invalidRow = new JetavieDB({ adapter: 'json', path });
+    await assert.rejects(() => invalidRow.connect(), error =>
+      error instanceof CorruptDatabaseError && /record/i.test(error.message)
+    );
+
+    await writeFile(path, JSON.stringify({ user: { value: { ok: true }, expiresAt: null } }), 'utf8');
+    const valid = new JetavieDB({ adapter: 'json', path });
+    await valid.connect();
+    assert.deepEqual(await valid.get('user'), { ok: true });
+    await valid.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
