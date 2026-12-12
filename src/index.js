@@ -249,6 +249,10 @@ export class JetavieDB {
   }
 
   async close() {
+    const lease = this.operationContext.getStore();
+    if (lease?.database === this && lease.active) {
+      throw new Error('Cannot close the database from inside an active database operation.');
+    }
     if (this.closePromise) return this.closePromise;
     this.closing = true;
     this.closePromise = (async () => {
