@@ -846,7 +846,7 @@ test('JSON adapter ignores abandoned temporary files and trusts only the primary
     const db = new JetavieDB({ adapter: 'json', path });
     await db.connect();
     assert.equal(await db.get('primary'), 'committed');
-    assert.deepEqual(await readdir(dir), ['data.json', 'data.json.12345.abandoned.tmp']);
+    assert.deepEqual((await readdir(dir)).sort(), ['data.json', 'data.json.12345.abandoned.tmp']);
     await db.close();
 
     const persisted = JSON.parse(await readFile(path, 'utf8'));
