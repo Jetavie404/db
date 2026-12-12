@@ -612,3 +612,83 @@ test('concurrent reconnect calls share initialization after an in-progress close
   assert.equal(closes, 1);
   await db.close();
 });
+
+
+test('close drains active operations and rejects new work until shutdown completes', async () => {
+  let releaseRead;
+  let startedRead;
+  let closes = 0;
+  const readStarted = new Promise(resolve => { startedRead = resolve; });
+  const readGate = new Promise(resolve => { releaseRead = resolve; });
+  const adapter = {
+    async connect() {},
+    async close() { closes++; },
+    async get() {
+      startedRead();
+      await readGate;
+      return 'completed';
+    },
+    async set(_key, value) { return value; },
+    async has() { return false; },
+    async delete() { return false; },
+    async all() { return {}; },
+    async clear() {}
+  };
+  const db = new JetavieDB({ adapter });
+  await db.connect();
+
+  const read = db.get('slow');
+  await readStarted;
+  const closing = db.close();
+  await new Promise(resolve => setImmediate(resolve));
+
+  assert.equal(closes, 0, 'adapter must remain open while a read is active');
+  await assert.rejects(() => db.get('new-work'), error =>
+    error instanceof NotConnectedError && error.code === 'DB_NOT_CONNECTED'
+  );
+
+  releaseRead();
+  assert.equal(await read, 'completed');
+  await closing;
+  assert.equal(closes, 1);
+
+  await db.connect();
+  assert.equal(await db.get('after-reconnect'), 'completed');
+  await db.close();
+});
+
+test('composite export keeps its nested reads inside the active operation lease', async () => {
+  let releaseAll;
+  let startedAll;
+  let closes = 0;
+  const allStarted = new Promise(resolve => { startedAll = resolve; });
+  const allGate = new Promise(resolve => { releaseAll = resolve; });
+  const adapter = {
+    async connect() {},
+    async close() { closes++; },
+    async get() { return null; },
+    async set(_key, value) { return value; },
+    async has() { return false; },
+    async delete() { return false; },
+    async all() {
+      startedAll();
+      await allGate;
+      return { safe: true };
+    },
+    async clear() {}
+  };
+  const db = new JetavieDB({ adapter });
+  await db.connect();
+
+  const exporting = db.export();
+  await allStarted;
+  const closing = db.close();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(closes, 0, 'nested all() must remain protected by export() lease');
+
+  releaseAll();
+  const snapshot = await exporting;
+  assert.deepEqual(snapshot.data, { safe: true });
+  await closing;
+  assert.equal(closes, 1);
+});
