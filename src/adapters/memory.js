@@ -15,7 +15,13 @@ export class MemoryAdapter {
 
   async get(key) {
     this.assertConnected();
-    return this.store.has(key) ? structuredClone(this.store.get(key).value) : null;
+    const row = this.store.get(key);
+    if (!row) return null;
+    if (row.expiresAt && row.expiresAt <= Date.now()) {
+      this.store.delete(key);
+      return null;
+    }
+    return structuredClone(row.value);
   }
 
   async set(key, value, options = {}) {
@@ -50,7 +56,9 @@ export class MemoryAdapter {
         this.store.delete(key);
         continue;
       }
-      result[key] = structuredClone(row.value);
+      Object.defineProperty(result, key, {
+        value: structuredClone(row.value), enumerable: true, configurable: true, writable: true
+      });
     }
     return result;
   }
