@@ -74,7 +74,7 @@ const db = new JetavieDB({
 });
 ```
 
-Penulisan diserialisasi melalui antrean dan file ditulis melalui temporary file lalu rename. Jaminan antrean ini berlaku dalam satu instance adapter; jangan gunakan beberapa proses/instance yang menulis file yang sama secara bersamaan.
+Penulisan diserialisasi melalui antrean. Setiap write memakai temporary file unik, melakukan flush file (`fsync`), lalu rename secara atomik; temporary file dibersihkan jika proses write gagal. Jaminan antrean ini berlaku dalam satu instance adapter; belum ada file locking lintas proses, jadi jangan gunakan beberapa proses/instance yang menulis file yang sama secara bersamaan.
 
 ### Memory
 
