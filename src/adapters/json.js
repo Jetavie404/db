@@ -117,7 +117,9 @@ export class JsonAdapter {
       // Snapshot only touched keys to keep small writes independent of the
       // total database size in both CPU and peak memory.
       const snapshot = new Map();
-      for (const key of new Set(operations.map(operation => operation.key))) {
+      for (const operation of operations) {
+        const { key } = operation;
+        if (snapshot.has(key)) continue;
         snapshot.set(key, Object.hasOwn(this.store, key)
           ? { exists: true, row: structuredClone(this.store[key]) }
           : { exists: false });
