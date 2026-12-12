@@ -91,7 +91,8 @@ export class SQLiteAdapter {
         return operation.value;
       }
       if (operation.type === 'delete') {
-        return this.db.prepare('DELETE FROM jetavie_kv WHERE key = ?').run(operation.key).changes > 0;
+        this.db.prepare('DELETE FROM jetavie_kv WHERE key = ?').run(operation.key);
+        return current !== null;
       }
       if (operation.type === 'increment') {
         if (current && typeof current.value !== 'number') throw new TypeError('Stored value is not a number.');
