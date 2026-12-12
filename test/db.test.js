@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { JetavieDB } from '../src/index.js';
+import { JetavieDB, NotConnectedError, ReadOnlyError, UnsupportedOperationError } from '../src/index.js';
 
 test('memory adapter supports core operations and collections', async () => {
   const db = new JetavieDB({ adapter: 'memory' });
@@ -340,4 +340,45 @@ test('versioned export and import support merge and replace modes', async () => 
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+
+test('public errors expose stable names and machine-readable codes', async () => {
+  const db = new JetavieDB({ adapter: 'memory' });
+  await assert.rejects(() => db.get('before-connect'), error =>
+    error instanceof NotConnectedError && error.code === 'DB_NOT_CONNECTED'
+  );
+  await db.connect();
+  const adapter = {
+    connect: async () => {},
+    close: async () => {},
+    get: async () => null,
+    set: async () => null,
+    has: async () => false,
+    delete: async () => false,
+    all: async () => ({}),
+    clear: async () => {}
+  };
+  const custom = new JetavieDB({ adapter });
+  await custom.connect();
+  await assert.rejects(() => custom.batch([{ type: 'set', key: 'x', value: 1 }]), error =>
+    error instanceof UnsupportedOperationError &&
+    error.code === 'DB_UNSUPPORTED_OPERATION' &&
+    error.operation === 'atomic batch operations'
+  );
+  await custom.close();
+  await db.close();
+  assert.equal(new ReadOnlyError().code, 'DB_READ_ONLY');
+});
+
+test('import rejects invalid options without mutating existing data', async () => {
+  const db = new JetavieDB({ adapter: 'memory' });
+  await db.connect();
+  await db.set('preserve', true);
+  const snapshot = { format: '@jetavie/db', version: 1, data: { replace: true } };
+  await assert.rejects(() => db.import(snapshot, null), /options must be a plain object/i);
+  await assert.rejects(() => db.import(snapshot, { mode: 'invalid' }), /import mode/i);
+  assert.equal(await db.get('preserve'), true);
+  assert.equal(await db.has('replace'), false);
+  await db.close();
 });
