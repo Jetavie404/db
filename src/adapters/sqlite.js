@@ -82,7 +82,7 @@ export class SQLiteAdapter {
     this.assertConnected();
     const row = this.readRow(key);
     if (!row) {
-      if (!this.options.readonly) this.db.prepare('DELETE FROM jetavie_kv WHERE key = ? AND typeof(expires_at) = 'integer' AND expires_at > 0 AND expires_at <= ?').run(key, Date.now());
+      if (!this.options.readonly) this.db.prepare("DELETE FROM jetavie_kv WHERE key = ? AND typeof(expires_at) = 'integer' AND expires_at > 0 AND expires_at <= ?").run(key, Date.now());
       return null;
     }
     return row.value;
