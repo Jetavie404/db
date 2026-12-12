@@ -6,6 +6,9 @@ import { assertJsonValue, validatePlainObject, validateSetOptions } from './util
 export class JetavieDB {
   constructor(options = {}) {
     const adapter = options.adapter ?? 'sqlite';
+    if ((options.readonly || options.fileMustExist) && adapter !== 'sqlite') {
+      throw new TypeError('readonly and fileMustExist options are only supported by the SQLite adapter.');
+    }
     if (typeof adapter === 'object' && adapter) this.adapter = adapter;
     else if (adapter === 'sqlite') this.adapter = new SQLiteAdapter(options);
     else if (adapter === 'json') this.adapter = new JsonAdapter(options);
