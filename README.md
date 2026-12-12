@@ -164,7 +164,28 @@ await db.transaction([
 
 Adapter bawaan menjalankan batch secara atomik dan mengembalikan hasil tiap operasi sesuai urutannya. Jika operasi gagal, perubahan dalam batch dibatalkan. Custom adapter harus menyediakan `batch()` untuk mendukung fitur ini.
 
-### Export dan import
+### SQLite online backup
+
+SQLite adapter menyediakan backup database secara online menggunakan Backup API dari `better-sqlite3`. Hasilnya adalah file SQLite mandiri yang dapat dibuka sebagai database biasa.
+
+```js
+await db.connect();
+
+const result = await db.backup('./backups/app.db', {
+  progress({ totalPages, remainingPages }) {
+    console.log(`Backup: ${totalPages - remainingPages}/${totalPages} pages`);
+    return 100;
+  }
+});
+
+console.log('Backup selesai:', result);
+```
+
+Folder tujuan dibuat otomatis. Jika file tujuan sudah ada, SQLite Backup API akan menggantinya. Tujuan tidak boleh sama dengan file database sumber. Fitur ini hanya tersedia untuk adapter SQLite; JSON dan Memory akan menghasilkan `DB_UNSUPPORTED_OPERATION`. Backup dapat berjalan saat koneksi tetap digunakan. Untuk konsistensi terbaik saat ada banyak koneksi, hindari mutasi dari koneksi lain selama backup berlangsung.
+
+API ini membuat backup file SQLite penuh, berbeda dari portable `export()` yang hanya membawa data aktif dan tidak mempertahankan TTL.
+
+## Export dan import
 
 ```js
 const snapshot = await db.export();
