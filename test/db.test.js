@@ -121,7 +121,7 @@ test('special object-like keys are preserved safely', async () => {
       await db.connect();
       await db.set('__proto__', { safe: true });
       assert.deepEqual(await db.get('__proto__'), { safe: true });
-      assert.deepEqual(await db.all(), { '__proto__': { safe: true } });
+      assert.deepEqual(await db.all(), Object.fromEntries([['__proto__', { safe: true }]]));
       await db.close();
     }
   } finally {
