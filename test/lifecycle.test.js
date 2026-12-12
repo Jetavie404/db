@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { JetavieDB } from '../src/index.js';
 
 test('a failed adapter close can be retried without losing the connection state', async () => {
@@ -87,4 +90,24 @@ test('close rejects instead of deadlocking when called inside an active operatio
   );
   assert.equal(await db.has('still-connected'), false);
   await db.close();
+});
+
+test('close waits for an in-flight JSON write to become durable', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-close-write-'));
+  const path = join(dir, 'data.json');
+  try {
+    const db = new JetavieDB({ adapter: 'json', path });
+    await db.connect();
+
+    const writing = db.set('shutdown:write', { persisted: true });
+    const closing = db.close();
+    await Promise.all([writing, closing]);
+
+    const reopened = new JetavieDB({ adapter: 'json', path });
+    await reopened.connect();
+    assert.deepEqual(await reopened.get('shutdown:write'), { persisted: true });
+    await reopened.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
