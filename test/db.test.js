@@ -89,3 +89,42 @@ test('database validates keys, portable JSON values, and TTL options', async () 
   await assert.rejects(() => db.collection('users').get(''), /key/i);
   await db.close();
 });
+
+test('TTL works consistently across all adapters', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-ttl-'));
+  try {
+    for (const adapter of ['memory', 'json', 'sqlite']) {
+      const db = new JetavieDB({
+        adapter,
+        path: adapter === 'json' ? join(dir, 'ttl.json') : join(dir, 'ttl.db')
+      });
+      await db.connect();
+      await db.set('expires', { ok: true }, { ttl: 20 });
+      await new Promise(resolve => setTimeout(resolve, 35));
+      assert.equal(await db.get('expires'), null, `${adapter} get should hide expired values`);
+      assert.equal(await db.has('expires'), false, `${adapter} has should hide expired values`);
+      await db.close();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('special object-like keys are preserved safely', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-keys-'));
+  try {
+    for (const adapter of ['memory', 'json', 'sqlite']) {
+      const db = new JetavieDB({
+        adapter,
+        path: adapter === 'json' ? join(dir, 'keys.json') : join(dir, 'keys.db')
+      });
+      await db.connect();
+      await db.set('__proto__', { safe: true });
+      assert.deepEqual(await db.get('__proto__'), { safe: true });
+      assert.deepEqual(await db.all(), { '__proto__': { safe: true } });
+      await db.close();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
