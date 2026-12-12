@@ -82,7 +82,7 @@ export class SQLiteAdapter {
   async all(prefix = '') {
     this.assertConnected();
     const rows = prefix
-      ? this.db.prepare('SELECT key, value, expires_at FROM jetavie_kv WHERE key LIKE ?').all(`${prefix.replace(/[\\%_]/g, '\\$&')}%`)
+      ? this.db.prepare('SELECT key, value, expires_at FROM jetavie_kv WHERE substr(key, 1, length(?)) = ?').all(prefix, prefix)
       : this.db.prepare('SELECT key, value, expires_at FROM jetavie_kv').all();
     const result = {};
     const expired = [];
@@ -104,7 +104,7 @@ export class SQLiteAdapter {
     this.assertConnected();
     if (this.options.readonly) throw new Error('Database is read-only.');
     if (!prefix) this.db.prepare('DELETE FROM jetavie_kv').run();
-    else this.db.prepare('DELETE FROM jetavie_kv WHERE key LIKE ?').run(`${prefix.replace(/[\\%_]/g, '\\$&')}%`);
+    else this.db.prepare('DELETE FROM jetavie_kv WHERE substr(key, 1, length(?)) = ?').run(prefix, prefix);
   }
 
   async close() {
