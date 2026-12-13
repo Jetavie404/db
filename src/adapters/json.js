@@ -2,10 +2,11 @@ import { mkdir, open, readFile, rename, rm } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { CorruptDatabaseError, NotConnectedError } from '../errors.js';
-import { assertJsonValue } from '../utils.js';
+import { assertJsonValue, validatePlainObject } from '../utils.js';
 
 export class JsonAdapter {
   constructor(options = {}) {
+    validatePlainObject(options, 'JSON options');
     this.path = resolve(options.path ?? './database/jetavie.json');
     this.store = Object.create(null);
     this.connected = false;

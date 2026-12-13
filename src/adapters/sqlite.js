@@ -12,7 +12,8 @@ export class SQLiteAdapter {
       throw new RangeError('SQLite timeout must be a non-negative safe integer in milliseconds.');
     }
     this.path = options.path === ':memory:' ? ':memory:' : resolve(options.path ?? './database/jetavie.db');
-    this.options = options;
+    // Keep a validated snapshot so caller mutations cannot change connection behavior later.
+    this.options = Object.freeze({ ...options });
     this.db = null;
   }
 

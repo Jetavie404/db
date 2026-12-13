@@ -1064,3 +1064,34 @@ test('JSON get and has persist lazy removal of expired records to disk', async (
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+
+test('direct JSON adapter construction validates options without invoking accessors', async () => {
+  let getterCalls = 0;
+  const options = {};
+  Object.defineProperty(options, 'path', {
+    enumerable: true,
+    get() { getterCalls++; return './unsafe.json'; }
+  });
+  assert.throws(() => new JsonAdapter(options), /accessors are not supported/i);
+  assert.equal(getterCalls, 0);
+});
+
+test('SQLite adapter snapshots validated options at construction', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-sqlite-options-snapshot-'));
+  const path = join(dir, 'snapshot.db');
+  const options = { path, timeout: 50 };
+  const db = new JetavieDB(options);
+  options.path = join(dir, 'mutated.db');
+  options.readonly = true;
+  try {
+    await db.connect();
+    await db.set('stable-config', true);
+    assert.equal(await db.get('stable-config'), true);
+    await db.close();
+    assert.equal(await import('node:fs/promises').then(fs => fs.access(path).then(() => true, () => false)), true);
+  } finally {
+    await db.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
