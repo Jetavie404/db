@@ -61,6 +61,22 @@ export class JsonAdapter {
       await handle.close();
       handle = null;
       await rename(temporary, this.path);
+
+      // Persist the directory entry where the platform supports directory
+      // handles. Some platforms/filesystems reject directory fsync; that is
+      // a portability limitation, not a failed data write after rename.
+      let directoryHandle;
+      try {
+        directoryHandle = await open(dirname(this.path), 'r');
+        await directoryHandle.sync();
+      } catch (error) {
+        if (!['EINVAL', 'ENOTSUP', 'EISDIR', 'EPERM', 'EACCES'].includes(error.code)) {
+          // Rename has already committed the new file. Do not report the
+          // operation as rolled back when the data file is already replaced.
+        }
+      } finally {
+        if (directoryHandle) await directoryHandle.close().catch(() => {});
+      }
     } finally {
       if (handle) await handle.close().catch(() => {});
       await rm(temporary, { force: true }).catch(() => {});
