@@ -14,6 +14,7 @@ export class JsonAdapter {
   }
 
   async connect() {
+    if (this.connected) return this;
     await mkdir(dirname(this.path), { recursive: true });
     try {
       const parsed = JSON.parse(await readFile(this.path, 'utf8'));

@@ -67,6 +67,25 @@ test('memory ttl expires values on get and has', async () => {
   await db.close();
 });
 
+test('JSON adapter connect is idempotent while already connected', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-json-connect-idempotent-'));
+  const path = join(dir, 'data.json');
+  try {
+    const adapter = new JsonAdapter({ path });
+    await adapter.connect();
+    await adapter.set('live', { value: true });
+    const originalStore = adapter.store;
+
+    await adapter.connect();
+
+    assert.equal(adapter.store, originalStore, 'repeated connect must not replace the live in-memory store');
+    assert.deepEqual(await adapter.get('live'), { value: true });
+    await adapter.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('json adapter persists values between instances', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'jetavie-db-'));
   const path = join(dir, 'data.json');
