@@ -351,3 +351,29 @@ test('JSON adapter reopens the last committed batch snapshot', async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+
+test('concurrent JSON increments are serialized and durable after reopen', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-json-concurrency-'));
+  const path = join(dir, 'data.json');
+  let db;
+  try {
+    db = new JetavieDB({ adapter: 'json', path });
+    await db.connect();
+    await db.set('counter', 0);
+
+    const results = await Promise.all(
+      Array.from({ length: 100 }, () => db.increment('counter'))
+    );
+    assert.equal(results.length, 100);
+    assert.equal(await db.get('counter'), 100);
+
+    await db.close();
+    db = new JetavieDB({ adapter: 'json', path });
+    await db.connect();
+    assert.equal(await db.get('counter'), 100);
+  } finally {
+    if (db) await db.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
