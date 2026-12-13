@@ -115,7 +115,7 @@ await db.update('profile:1', { score: 11 });
 
 ### `increment(key, amount?)` dan `decrement(key, amount?)`
 
-Mengubah nilai numerik. Nilai yang belum ada dianggap `0`. Jika key sudah memiliki TTL, increment/decrement mempertahankan waktu kedaluwarsa semula.
+Mengubah nilai numerik. Nilai yang belum ada dianggap `0`. Pada adapter bawaan, jika key sudah memiliki TTL, increment/decrement mempertahankan waktu kedaluwarsa semula. Custom adapter perlu mengimplementasikan method `increment()` sendiri untuk menjamin preservasi TTL.
 
 ```js
 await db.increment('counter', 1);
@@ -261,7 +261,7 @@ Input validation errors remain standard `TypeError` or `RangeError` instances.
 
 ## Custom adapter
 
-Anda dapat memberikan object adapter melalui opsi `adapter`. Adapter divalidasi saat constructor dibuat dan harus mengimplementasikan `connect`, `get`, `set`, `has`, `delete`, `all`, `clear`, dan `close`. Method `batch` diperlukan untuk `batch`, `transaction`, dan `import`; tanpa method tersebut operasi tersebut ditolak dengan `DB_UNSUPPORTED_OPERATION`. Implementasi custom bertanggung jawab menjalankan seluruh daftar operasi secara atomik dan mengembalikan hasil dalam urutan yang sama. Jika satu operasi gagal, implementasi custom sebaiknya membatalkan seluruh perubahan sebelum melempar error. Method `update` dan `increment` opsional, tetapi fallback di level API berupa read-modify-write dan tidak menjamin atomicity untuk implementasi custom yang concurrent. Lihat `test/reliability.test.js` sebagai contoh kontrak CRUD dan batch.
+Anda dapat memberikan object adapter melalui opsi `adapter`. Adapter divalidasi saat constructor dibuat dan harus mengimplementasikan `connect`, `get`, `set`, `has`, `delete`, `all`, `clear`, dan `close`. Method `batch` diperlukan untuk `batch`, `transaction`, dan `import`; tanpa method tersebut operasi tersebut ditolak dengan `DB_UNSUPPORTED_OPERATION`. Implementasi custom bertanggung jawab menjalankan seluruh daftar operasi secara atomik dan mengembalikan hasil dalam urutan yang sama. Jika satu operasi gagal, implementasi custom sebaiknya membatalkan seluruh perubahan sebelum melempar error. Method `update` dan `increment` opsional. Jika tidak disediakan, fallback di level API berupa read-modify-write: hasil dasar tetap tersedia, tetapi tidak menjamin atomicity untuk operasi concurrent dan tidak dapat mempertahankan metadata TTL adapter. Implementasikan kedua method tersebut jika custom adapter membutuhkan atomicity atau preservasi TTL. Lihat `test/reliability.test.js` sebagai contoh kontrak CRUD dan batch.
 
 ## Development
 
