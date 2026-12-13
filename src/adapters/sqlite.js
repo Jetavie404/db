@@ -27,18 +27,6 @@ export class SQLiteAdapter {
     });
     this.db = connection;
     try {
-      // Reuse hot-path statements instead of preparing SQL for every key
-      // operation. The cache is bounded and lives exactly as long as this
-      // SQLite connection.
-      this.statements = {
-        get: connection.prepare('SELECT value, expires_at FROM jetavie_kv WHERE key = ?'),
-        delete: connection.prepare('DELETE FROM jetavie_kv WHERE key = ?'),
-        deleteExpired: connection.prepare("DELETE FROM jetavie_kv WHERE key = ? AND typeof(expires_at) = 'integer' AND expires_at > 0 AND expires_at <= ?"),
-        upsert: connection.prepare(`
-          INSERT INTO jetavie_kv (key, value, expires_at, updated_at) VALUES (?, ?, ?, ?)
-          ON CONFLICT(key) DO UPDATE SET value=excluded.value, expires_at=excluded.expires_at, updated_at=excluded.updated_at
-        `)
-      };
       if (!this.options.readonly) {
         connection.pragma('journal_mode = WAL');
         connection.pragma('foreign_keys = ON');
@@ -52,6 +40,18 @@ export class SQLiteAdapter {
           CREATE INDEX IF NOT EXISTS jetavie_kv_expires_at ON jetavie_kv(expires_at);
         `);
       }
+      // Reuse hot-path statements instead of preparing SQL for every key
+      // operation. The cache is bounded and lives exactly as long as this
+      // SQLite connection.
+      this.statements = {
+        get: connection.prepare('SELECT value, expires_at FROM jetavie_kv WHERE key = ?'),
+        delete: connection.prepare('DELETE FROM jetavie_kv WHERE key = ?'),
+        deleteExpired: connection.prepare("DELETE FROM jetavie_kv WHERE key = ? AND typeof(expires_at) = 'integer' AND expires_at > 0 AND expires_at <= ?"),
+        upsert: connection.prepare(`
+          INSERT INTO jetavie_kv (key, value, expires_at, updated_at) VALUES (?, ?, ?, ?)
+          ON CONFLICT(key) DO UPDATE SET value=excluded.value, expires_at=excluded.expires_at, updated_at=excluded.updated_at
+        `)
+      };
       return this;
     } catch (error) {
       try { connection.close(); } catch { /* Keep the original initialization error. */ }
