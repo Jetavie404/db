@@ -88,7 +88,7 @@ Data hanya hidup di memori proses dan hilang ketika proses berakhir. Cocok untuk
 
 ### `set(key, value, options?)`
 
-Menyimpan nilai JSON-compatible. Object dan array harus berupa struktur biasa dengan properti data enumerable; getter/setter, symbol key, properti non-enumerable, properti tambahan pada array, dan sparse array ditolak agar data tidak berubah diam-diam saat serialisasi. Nilai yang disimpan dipisahkan dari object milik pemanggil, dan hasil `get()` tidak membocorkan referensi internal adapter. Opsi TTL menggunakan milidetik, harus positif, dan tidak boleh menghasilkan timestamp kedaluwarsa di luar rentang integer aman JavaScript. Nilai pecahan diperbolehkan dan waktu kedaluwarsa dibulatkan ke atas ke milidetik integer berikutnya agar konsisten di semua adapter.
+Menyimpan nilai JSON-compatible. Object dan array harus berupa struktur biasa dengan properti data enumerable; getter/setter, symbol key, properti non-enumerable, properti tambahan pada array, dan sparse array ditolak agar data tidak berubah diam-diam saat serialisasi. Nilai yang disimpan dipisahkan dari object milik pemanggil, dan hasil `get()` tidak membocorkan referensi internal adapter. Data pada snapshot `import()` juga melewati validasi yang sama sebelum dibaca, sehingga accessor tidak dijalankan dan properti yang tidak didukung ditolak. Opsi TTL menggunakan milidetik, harus positif, dan tidak boleh menghasilkan timestamp kedaluwarsa di luar rentang integer aman JavaScript. Nilai pecahan diperbolehkan dan waktu kedaluwarsa dibulatkan ke atas ke milidetik integer berikutnya agar konsisten di semua adapter.
 
 ```js
 await db.set('session:abc', { userId: '1001' }, { ttl: 60_000 });
