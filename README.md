@@ -164,9 +164,9 @@ await db.transaction([
 
 Adapter bawaan menjalankan batch secara atomik dan mengembalikan hasil tiap operasi sesuai urutannya. Jika operasi gagal, perubahan dalam batch dibatalkan. Custom adapter harus menyediakan `batch()` untuk mendukung fitur ini.
 
-### SQLite online backup
+### Database backup
 
-SQLite adapter menyediakan backup database secara online menggunakan Backup API dari `better-sqlite3`. Hasilnya adalah file SQLite mandiri yang dapat dibuka sebagai database biasa.
+JetavieDB mendukung backup penuh untuk adapter SQLite dan JSON. SQLite menggunakan Backup API dari `better-sqlite3` dan menghasilkan file database mandiri. JSON menyalin snapshot file database ke file tujuan melalui temporary file, `fsync`, lalu atomic rename agar file tujuan tidak tertinggal dalam kondisi setengah tertulis.
 
 ```js
 await db.connect();
@@ -181,7 +181,16 @@ const result = await db.backup('./backups/app.db', {
 console.log('Backup selesai:', result);
 ```
 
-Folder tujuan dibuat otomatis. Jika file tujuan sudah ada, SQLite Backup API akan menggantinya. Tujuan tidak boleh sama dengan file database sumber. Fitur ini hanya tersedia untuk adapter SQLite; JSON dan Memory akan menghasilkan `DB_UNSUPPORTED_OPERATION`. Backup dapat berjalan saat koneksi tetap digunakan. Untuk konsistensi terbaik saat ada banyak koneksi, hindari mutasi dari koneksi lain selama backup berlangsung.
+Folder tujuan dibuat otomatis. Jika file tujuan sudah ada, backup akan menggantinya. Tujuan tidak boleh sama dengan file database sumber atau alias symlink/hard link-nya. Backup SQLite dapat berjalan saat koneksi tetap digunakan. Untuk konsistensi terbaik saat ada banyak koneksi, hindari mutasi dari koneksi lain selama backup berlangsung.
+
+Untuk adapter JSON, panggil API yang sama tanpa opsi khusus:
+
+```js
+const result = await db.backup('./backups/app.json');
+console.log(`JSON backup selesai: ${result.bytes} bytes`);
+```
+
+JSON backup menunggu antrean write pada instance tersebut sebelum menyalin file. Adapter Memory belum mendukung backup file.
 
 API ini membuat backup file SQLite penuh, berbeda dari portable `export()` yang hanya membawa data aktif dan tidak mempertahankan TTL.
 
