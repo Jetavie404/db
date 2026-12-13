@@ -44,7 +44,9 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 - [x] Deteksi nilai SQLite rusak dan expiry metadata tidak valid dengan `DB_CORRUPT_DATABASE`.
 - [x] Validasi expiry metadata JSON sebagai integer milidetik positif yang aman; record rusak ditolak saat connect, termasuk timestamp di luar safe integer dan tipe data yang salah.
 - [x] Uji SQLite busy timeout dan retry connect setelah inisialisasi gagal.
-- [x] Uji subprocess yang keluar mendadak setelah write JSON terkonfirmasi; file dapat dibuka kembali dengan data terakhir yang sudah commit.\n- [ ] Uji crash di tengah write, disk full, dan permission error (butuh fault-injection/filesystem environment khusus).
+- [x] Uji subprocess yang keluar mendadak setelah write JSON terkonfirmasi; file dapat dibuka kembali dengan data terakhir yang sudah commit.\n- [x] Uji orphan partial temp snapshot saat startup; database mempertahankan snapshot terakhir yang committed.
+- [x] Uji kegagalan atomic rename nyata: temp file dibersihkan, state di-rollback, dan write queue pulih.
+- [ ] Uji disk full dan permission error (butuh fault-injection/filesystem environment khusus).
 - [x] Validasi serialisasi menolak accessor, symbol key, properti non-enumerable, properti tambahan array, sparse array, dan array subclass agar tidak ada data yang hilang diam-diam atau getter yang dieksekusi.
 - [x] Import snapshot menerapkan validasi descriptor yang sama sebelum enumerasi data; regression test memastikan getter tidak pernah dijalankan.
 - [x] Audit keamanan backup SQLite terhadap path alias, symlink, dan hard link; cakupan path/key/serialisasi/data corruption terus diperluas.
