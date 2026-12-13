@@ -400,6 +400,32 @@ test('public errors expose stable names and machine-readable codes', async () =>
   assert.equal(new ReadOnlyError().code, 'DB_READ_ONLY');
 });
 
+test('custom adapter fallback update and increment work without optional methods', async () => {
+  const values = new Map();
+  const adapter = {
+    async connect() {},
+    async close() {},
+    async get(key) { return values.has(key) ? structuredClone(values.get(key)) : null; },
+    async set(key, value) { values.set(key, structuredClone(value)); return value; },
+    async has(key) { return values.has(key); },
+    async delete(key) { return values.delete(key); },
+    async all(prefix = '') {
+      return Object.fromEntries([...values].filter(([key]) => key.startsWith(prefix)));
+    },
+    async clear(prefix = '') {
+      for (const key of values.keys()) if (key.startsWith(prefix)) values.delete(key);
+    }
+  };
+  const db = new JetavieDB({ adapter });
+  await db.connect();
+
+  await db.set('profile', { name: 'A', score: 1 });
+  assert.deepEqual(await db.update('profile', { score: 2 }), { name: 'A', score: 2 });
+  assert.equal(await db.increment('counter', 3), 3);
+  assert.equal(await db.increment('counter', 2), 5);
+  await db.close();
+});
+
 test('import rejects invalid options without mutating existing data', async () => {
   const db = new JetavieDB({ adapter: 'memory' });
   await db.connect();
