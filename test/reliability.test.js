@@ -204,13 +204,25 @@ test('SQLite online backup creates an independent database that can be reopened'
     const result = await source.backup(backupPath);
     assert.ok(result);
     assert.deepEqual(await source.get('backup:record'), { value: 42 });
+    assert.deepEqual(
+      source.adapter.db.pragma('integrity_check'),
+      [{ integrity_check: 'ok' }]
+    );
 
     restored = new JetavieDB({ adapter: 'sqlite', path: backupPath });
     await restored.connect();
     assert.deepEqual(await restored.get('backup:record'), { value: 42 });
+    assert.deepEqual(
+      restored.adapter.db.pragma('integrity_check'),
+      [{ integrity_check: 'ok' }]
+    );
 
     await source.set('backup:record', { value: 99 });
     assert.deepEqual(await restored.get('backup:record'), { value: 42 });
+    assert.deepEqual(
+      restored.adapter.db.pragma('integrity_check'),
+      [{ integrity_check: 'ok' }]
+    );
   } finally {
     if (restored) await restored.close();
     await source.close();
