@@ -1252,3 +1252,31 @@ test('JSON adapter rejects malformed stored record shapes and expiry metadata', 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('JSON adapter rejects unsafe and non-integer expiry timestamps', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-json-expiry-range-'));
+  const path = join(dir, 'data.json');
+  const invalidExpiryValues = [
+    Number.MAX_SAFE_INTEGER + 1,
+    Number.MIN_SAFE_INTEGER,
+    true,
+    '12345',
+    1.25
+  ];
+
+  try {
+    for (const expiresAt of invalidExpiryValues) {
+      await writeFile(path, JSON.stringify({
+        invalid: { value: 'must not load', expiresAt }
+      }), 'utf8');
+      const adapter = new JsonAdapter({ path });
+      await assert.rejects(() => adapter.connect(), error =>
+        error instanceof CorruptDatabaseError && error.code === 'DB_CORRUPT_DATABASE'
+      );
+      assert.equal(adapter.connected, false);
+      await adapter.close();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
