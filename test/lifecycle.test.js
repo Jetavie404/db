@@ -147,3 +147,57 @@ test('reconnect from an active operation is rejected during shutdown', async () 
   );
   await closing;
 });
+
+
+test('concurrent connect calls share one adapter initialization', async () => {
+  let connectCalls = 0;
+  let releaseConnect;
+  const gate = new Promise(resolve => { releaseConnect = resolve; });
+  const adapter = {
+    async connect() { connectCalls++; await gate; },
+    async close() {},
+    async get(key) { return key; },
+    async set(_key, value) { return value; },
+    async has() { return false; },
+    async delete() { return false; },
+    async all() { return {}; },
+    async clear() {}
+  };
+  const db = new JetavieDB({ adapter });
+
+  const first = db.connect();
+  const second = db.connect();
+  assert.equal(connectCalls, 1);
+  releaseConnect();
+  assert.equal(await first, db);
+  assert.equal(await second, db);
+  assert.equal(connectCalls, 1);
+  await db.close();
+});
+
+test('close waits for a pending connect and leaves the adapter closed', async () => {
+  let connectCalls = 0;
+  let closeCalls = 0;
+  let releaseConnect;
+  const gate = new Promise(resolve => { releaseConnect = resolve; });
+  const adapter = {
+    async connect() { connectCalls++; await gate; },
+    async close() { closeCalls++; },
+    async get(key) { return key; },
+    async set(_key, value) { return value; },
+    async has() { return false; },
+    async delete() { return false; },
+    async all() { return {}; },
+    async clear() {}
+  };
+  const db = new JetavieDB({ adapter });
+
+  const connecting = db.connect();
+  const closing = db.close();
+  releaseConnect();
+  await Promise.all([connecting, closing]);
+
+  assert.equal(connectCalls, 1);
+  assert.equal(closeCalls, 1);
+  await assert.rejects(() => db.get('after-close'), error => error.code === 'DB_NOT_CONNECTED');
+});
