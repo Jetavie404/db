@@ -258,8 +258,8 @@ export class JetavieDB {
       update: (key, patch) => this.update(keyOf(key), patch),
       increment: (key, amount) => this.increment(keyOf(key), amount),
       decrement: (key, amount) => this.decrement(keyOf(key), amount),
-      batch: operations => this.batch(mapOperations(operations)),
-      transaction: operations => this.transaction(mapOperations(operations)),
+      batch: async operations => this.batch(mapOperations(operations)),
+      transaction: async operations => this.transaction(mapOperations(operations)),
       all: async () => Object.fromEntries(
         Object.entries(await this.all(prefix)).map(([key, value]) => [key.slice(prefix.length), value])
       ),
