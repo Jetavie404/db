@@ -1095,3 +1095,47 @@ test('SQLite adapter snapshots validated options at construction', async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+
+test('batch and collection batch reject sparse arrays and accessors before reading entries', async () => {
+  const db = new JetavieDB({ adapter: 'memory' });
+  await db.connect();
+  try {
+    const sparse = new Array(2);
+    sparse[1] = { type: 'set', key: 'sparse', value: true };
+    await assert.rejects(() => db.batch(sparse), /sparse arrays are not supported/i);
+
+    let getterCalls = 0;
+    const accessor = [];
+    Object.defineProperty(accessor, '0', {
+      enumerable: true,
+      get() { getterCalls++; return { type: 'set', key: 'unsafe', value: true }; }
+    });
+    accessor.length = 1;
+    await assert.rejects(() => db.batch(accessor), /accessors are not supported/i);
+    await assert.rejects(() => db.collection('users').batch(accessor), /accessors are not supported/i);
+    assert.equal(getterCalls, 0);
+    assert.equal(await db.has('sparse'), false);
+    assert.equal(await db.has('unsafe'), false);
+  } finally {
+    await db.close();
+  }
+});
+
+test('batch rejects extra and symbol properties on the operation list', async () => {
+  const db = new JetavieDB({ adapter: 'memory' });
+  await db.connect();
+  try {
+    const withExtra = [{ type: 'set', key: 'extra', value: true }];
+    withExtra.metadata = 'not an operation';
+    await assert.rejects(() => db.batch(withExtra), /non-index array properties/i);
+
+    const withSymbol = [{ type: 'set', key: 'symbol', value: true }];
+    withSymbol[Symbol('metadata')] = true;
+    await assert.rejects(() => db.batch(withSymbol), /symbol properties/i);
+    assert.equal(await db.has('extra'), false);
+    assert.equal(await db.has('symbol'), false);
+  } finally {
+    await db.close();
+  }
+});

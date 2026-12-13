@@ -142,6 +142,9 @@ export class JetavieDB {
     if (!Array.isArray(operations) || operations.length === 0) {
       throw new TypeError('Batch must be a non-empty array of operations.');
     }
+    // Validate the complete array and its entries before map() reads any
+    // index. This rejects sparse arrays, accessors, symbols, and extra props.
+    assertJsonValue(operations, 'Batch operations');
     return operations.map((operation, index) => {
       validatePlainObject(operation, `Operation at index ${index}`);
       const type = operation.type;
@@ -245,7 +248,8 @@ export class JetavieDB {
     if (typeof name !== 'string' || !name.trim()) throw new TypeError('Collection name must be a non-empty string.');
     const prefix = `${name}:`;
     const keyOf = key => prefix + this.validateKey(key);
-    const mapOperations = operations => operations.map(operation => ({ ...operation, key: keyOf(operation.key) }));
+    const mapOperations = operations => this.validateOperations(operations)
+      .map(operation => ({ ...operation, key: keyOf(operation.key) }));
     return {
       get: key => this.get(keyOf(key)),
       set: (key, value, options) => this.set(keyOf(key), value, options),
