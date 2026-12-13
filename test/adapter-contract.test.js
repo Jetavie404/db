@@ -105,3 +105,36 @@ test('prefix clear behavior is consistent across built-in adapters', async () =>
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+
+test('special object-property keys remain ordinary data across built-in adapters', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-special-keys-'));
+  try {
+    for (const adapter of ['memory', 'json', 'sqlite']) {
+      const db = new JetavieDB({
+        adapter,
+        path: adapter === 'json' ? join(dir, 'special.json') : join(dir, 'special.db')
+      });
+      await db.connect();
+
+      for (const key of ['__proto__', 'constructor', 'toString']) {
+        await db.set(key, { storedKey: key });
+      }
+
+      const values = await db.all();
+      assert.equal(Object.getPrototypeOf(values), Object.prototype);
+      assert.deepEqual(Object.keys(values).sort(), ['__proto__', 'constructor', 'toString']);
+      for (const key of ['__proto__', 'constructor', 'toString']) {
+        assert.equal(Object.hasOwn(values, key), true);
+        assert.deepEqual(values[key], { storedKey: key });
+        assert.deepEqual(await db.get(key), { storedKey: key });
+      }
+
+      await db.clear();
+      assert.deepEqual(await db.all(), {});
+      await db.close();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
