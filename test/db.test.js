@@ -426,6 +426,28 @@ test('custom adapter fallback update and increment work without optional methods
   await db.close();
 });
 
+test('import rejects hidden, symbol, and sparse snapshot data before mutation', async () => {
+  const db = new JetavieDB({ adapter: 'memory' });
+  await db.connect();
+  await db.set('existing', 'keep');
+
+  const hidden = {};
+  Object.defineProperty(hidden, 'secret', { value: 'hidden', enumerable: false });
+  const symbolData = { [Symbol('unsupported')]: 'hidden' };
+  const sparseData = { items: new Array(1) };
+
+  for (const data of [hidden, symbolData, sparseData]) {
+    await assert.rejects(() => db.import({
+      format: '@jetavie/db',
+      version: 1,
+      data
+    }), /properties|sparse/i);
+    assert.deepEqual(await db.all(), { existing: 'keep' });
+  }
+
+  await db.close();
+});
+
 test('import rejects accessor and unsupported snapshot properties without executing getters', async () => {
   const db = new JetavieDB({ adapter: 'memory' });
   await db.connect();
