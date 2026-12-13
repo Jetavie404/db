@@ -231,8 +231,9 @@ export class SQLiteAdapter {
     // hard link/symlink if the path is swapped after the alias check above.
     const temporary = resolve(dirname(target), '.' + basename(target) + '.' + process.pid + '.' + randomUUID() + '.backup.tmp');
     try {
-      await this.db.backup(temporary, options);
+      const result = await this.db.backup(temporary, options);
       await rename(temporary, target);
+      return result;
     } finally {
       await rm(temporary, { force: true }).catch(() => {});
     }
