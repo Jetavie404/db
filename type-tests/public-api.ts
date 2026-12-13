@@ -77,7 +77,11 @@ const errors: JetavieError[] = [
   new CorruptDatabaseError()
 ];
 
-void sqliteDbOptions;\nvoid jsonDbOptions;\nvoid invalidJsonDbOptions;\nvoid invalidMemoryDbOptions;\nvoid count;
+void sqliteDbOptions;
+void jsonDbOptions;
+void invalidJsonDbOptions;
+void invalidMemoryDbOptions;
+void count;
 void decremented;
 void user;
 void collectionRows;
