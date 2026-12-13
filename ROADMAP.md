@@ -11,7 +11,7 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 - [x] TypeScript declarations dasar.
 - [x] Audit lifecycle dasar: concurrent connect disatukan, close idempotent, kegagalan connect dibersihkan, reconnect diuji, dan reconnect bersamaan setelah shutdown diserialisasi.
 - [x] Audit lifecycle aktif: operasi yang sudah berjalan ditunggu, operasi baru ditolak saat shutdown, nested call berbagi lease, konteks detached kedaluwarsa, reconnect menunggu close, dan close dari dalam operasi ditolak agar tidak deadlock.
-- [x] Full CI matrix Node.js 20/22/24 hijau pada commit c2a9f5b; tetap wajib dijalankan ulang pada commit final sebelum rilis.
+- [x] Full CI matrix Node.js 20/22/24 hijau pada commit `1ac88a7501ce`; setiap perubahan setelahnya tetap wajib melewati CI ulang sebelum rilis.
 
 ## Phase 2 — Data Operations
 - [x] Collection API dan namespace key.
@@ -44,6 +44,7 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 - [x] Uji SQLite busy timeout dan retry connect setelah inisialisasi gagal.
 - [ ] Uji crash/reopen JSON, disk full, dan permission error.
 - [x] Validasi serialisasi menolak accessor, symbol key, properti non-enumerable, properti tambahan array, sparse array, dan array subclass agar tidak ada data yang hilang diam-diam atau getter yang dieksekusi.
+- [x] Import snapshot menerapkan validasi descriptor yang sama sebelum enumerasi data; regression test memastikan getter tidak pernah dijalankan.
 - [ ] Audit keamanan path, key, serialisasi, dan data corruption.
 
 ## Phase 4 — Adapter & Compatibility
