@@ -190,3 +190,43 @@ test('JSON clear uses a shallow atomic replacement and restores state when persi
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('SQLite online backup creates an independent database that can be reopened', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-sqlite-backup-'));
+  const sourcePath = join(dir, 'source.db');
+  const backupPath = join(dir, 'nested', 'backup.db');
+  const source = new JetavieDB({ adapter: 'sqlite', path: sourcePath });
+  let restored;
+  try {
+    await source.connect();
+    await source.set('backup:record', { value: 42 });
+    const result = await source.backup(backupPath);
+    assert.ok(result);
+    assert.deepEqual(await source.get('backup:record'), { value: 42 });
+
+    restored = new JetavieDB({ adapter: 'sqlite', path: backupPath });
+    await restored.connect();
+    assert.deepEqual(await restored.get('backup:record'), { value: 42 });
+
+    await source.set('backup:record', { value: 99 });
+    assert.deepEqual(await restored.get('backup:record'), { value: 42 });
+  } finally {
+    if (restored) await restored.close();
+    await source.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('SQLite backup rejects the source database path', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-sqlite-backup-self-'));
+  const path = join(dir, 'source.db');
+  const db = new JetavieDB({ adapter: 'sqlite', path });
+  try {
+    await db.connect();
+    await assert.rejects(() => db.backup(path), /must not be the source database file/i);
+  } finally {
+    await db.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
