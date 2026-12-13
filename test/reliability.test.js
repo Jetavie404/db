@@ -230,3 +230,32 @@ test('SQLite backup rejects the source database path', async () => {
   }
 });
 
+test('SQLite online backup replaces an existing destination with the source snapshot', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-sqlite-backup-overwrite-'));
+  const sourcePath = join(dir, 'source.db');
+  const destinationPath = join(dir, 'destination.db');
+  const source = new JetavieDB({ adapter: 'sqlite', path: sourcePath });
+  const destination = new JetavieDB({ adapter: 'sqlite', path: destinationPath });
+  let restored;
+  try {
+    await source.connect();
+    await source.set('source-only', { value: 'fresh' });
+
+    await destination.connect();
+    await destination.set('stale-only', { value: 'old' });
+    await destination.close();
+
+    await source.backup(destinationPath);
+
+    restored = new JetavieDB({ adapter: 'sqlite', path: destinationPath, fileMustExist: true });
+    await restored.connect();
+    assert.deepEqual(await restored.get('source-only'), { value: 'fresh' });
+    assert.equal(await restored.get('stale-only'), null);
+  } finally {
+    if (restored) await restored.close();
+    await destination.close();
+    await source.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
