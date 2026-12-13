@@ -40,7 +40,7 @@ export type BatchOperation =
   | { type: 'update'; key: string; patch: Record<string, unknown> };
 
 export declare class JetavieDB {
-  constructor(options?: SQLiteAdapterOptions);
+  constructor(options?: JetavieDBOptions);
   connect(): Promise<this>;
   get<T = unknown>(key: string): Promise<T | null>;
   set<T = unknown>(key: string, value: T, options?: SetOptions): Promise<T>;
@@ -74,7 +74,7 @@ export declare class JetavieDB {
 }
 
 export declare class SQLiteAdapter implements StorageAdapter {
-  constructor(options?: JetavieDBOptions);
+  constructor(options?: SQLiteAdapterOptions);
   connect(): Promise<this>;
   get(key: string): Promise<unknown | null>;
   set(key: string, value: unknown, options?: SetOptions): Promise<unknown>;
