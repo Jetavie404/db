@@ -8,22 +8,48 @@ export function assertJsonValue(value, path = '$', seen = new WeakSet()) {
     throw new TypeError(`Value at ${path} is not JSON-serializable.`);
   }
   if (seen.has(value)) throw new TypeError(`Circular reference detected at ${path}.`);
+
+  const isArray = Array.isArray(value);
   const prototype = Object.getPrototypeOf(value);
-  if (!Array.isArray(value) && prototype !== Object.prototype && prototype !== null) {
+  if (isArray ? prototype !== Array.prototype :
+      prototype !== Object.prototype && prototype !== null) {
     throw new TypeError(`Value at ${path} must be a plain object or array.`);
   }
+
   seen.add(value);
-  if (Array.isArray(value)) {
-    for (let index = 0; index < value.length; index++) {
-      if (!Object.hasOwn(value, index)) throw new TypeError(`Sparse arrays are not supported at ${path}.`);
-      assertJsonValue(value[index], `${path}[${index}]`, seen);
+  try {
+    for (const key of Reflect.ownKeys(value)) {
+      if (isArray && key === 'length') continue;
+      if (typeof key !== 'string') {
+        throw new TypeError(`Symbol properties are not supported at ${path}.`);
+      }
+
+      if (isArray) {
+        const index = Number(key);
+        if (!Number.isInteger(index) || index < 0 || index >= value.length || String(index) !== key) {
+          throw new TypeError(`Non-index array properties are not supported at ${path}.`);
+        }
+      }
+
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor.enumerable || !Object.hasOwn(descriptor, 'value')) {
+        throw new TypeError(`Value at ${path} must contain only enumerable data properties; accessors are not supported.`);
+      }
     }
-  } else {
-    for (const [key, item] of Object.entries(value)) {
-      assertJsonValue(item, `${path}.${key}`, seen);
+
+    if (isArray) {
+      for (let index = 0; index < value.length; index++) {
+        if (!Object.hasOwn(value, index)) throw new TypeError(`Sparse arrays are not supported at ${path}.`);
+        assertJsonValue(value[index], `${path}[${index}]`, seen);
+      }
+    } else {
+      for (const key of Object.keys(value)) {
+        assertJsonValue(value[key], `${path}.${key}`, seen);
+      }
     }
+  } finally {
+    seen.delete(value);
   }
-  seen.delete(value);
 }
 
 export function validateSetOptions(options = {}) {
