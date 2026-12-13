@@ -873,6 +873,28 @@ test('JSON persistence failure rolls back memory state and keeps the write queue
   }
 });
 
+test('constructor and backup options reject accessors before executing them', async () => {
+  let getterCalls = 0;
+  const constructorOptions = {};
+  Object.defineProperty(constructorOptions, 'adapter', {
+    enumerable: true,
+    get() { getterCalls++; return 'memory'; }
+  });
+  assert.throws(() => new JetavieDB(constructorOptions), /accessors are not supported/i);
+  assert.equal(getterCalls, 0);
+
+  const db = new JetavieDB({ adapter: 'memory' });
+  await db.connect();
+  const backupOptions = {};
+  Object.defineProperty(backupOptions, 'progress', {
+    enumerable: true,
+    get() { getterCalls++; return () => 100; }
+  });
+  await assert.rejects(() => db.backup('./unused-backup.db', backupOptions), /accessors are not supported/i);
+  assert.equal(getterCalls, 0);
+  await db.close();
+});
+
 test('custom adapters are validated against the required adapter contract', () => {
   assert.throws(
     () => new JetavieDB({ adapter: { connect() {}, get() {} } }),

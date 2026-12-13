@@ -7,6 +7,7 @@ import { NotConnectedError, UnsupportedOperationError } from './errors.js';
 
 export class JetavieDB {
   constructor(options = {}) {
+    validatePlainObject(options, 'Database options');
     const adapter = options.adapter ?? 'sqlite';
     if ((options.readonly || options.fileMustExist) && adapter !== 'sqlite') {
       throw new TypeError('readonly and fileMustExist options are only supported by the SQLite adapter.');
@@ -182,6 +183,7 @@ export class JetavieDB {
 
   async backup(destination, options = {}) {
     this.assertConnected();
+    validatePlainObject(options, 'Backup options');
     if (typeof this.adapter.backup !== 'function') {
       throw new UnsupportedOperationError('SQLite online backup');
     }

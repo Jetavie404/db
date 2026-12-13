@@ -2,9 +2,11 @@ import Database from 'better-sqlite3';
 import { mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { CorruptDatabaseError, NotConnectedError, ReadOnlyError } from '../errors.js';
+import { validatePlainObject } from '../utils.js';
 
 export class SQLiteAdapter {
   constructor(options = {}) {
+    validatePlainObject(options, 'SQLite options');
     const timeout = options.timeout ?? 5000;
     if (!Number.isSafeInteger(timeout) || timeout < 0) {
       throw new RangeError('SQLite timeout must be a non-negative safe integer in milliseconds.');
@@ -190,10 +192,7 @@ export class SQLiteAdapter {
     if (typeof destination !== 'string' || !destination.trim()) {
       throw new TypeError('Backup destination must be a non-empty file path.');
     }
-    if (!options || typeof options !== 'object' || Array.isArray(options) ||
-        (Object.getPrototypeOf(options) !== Object.prototype && Object.getPrototypeOf(options) !== null)) {
-      throw new TypeError('Backup options must be a plain object.');
-    }
+    validatePlainObject(options, 'Backup options');
     const target = resolve(destination);
     if (this.path !== ':memory:' && target === this.path) {
       throw new TypeError('Backup destination must not be the source database file.');

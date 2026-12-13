@@ -102,3 +102,4 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 
 ## Input validation hardening
 - [x] Reject accessor, symbol, and non-enumerable properties in API option and operation objects before reading values.
+\n## Constructor and backup input validation\n- [x] Validate database constructor and backup options by property descriptors before reading user-controlled values.\n
