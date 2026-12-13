@@ -50,7 +50,16 @@ export class SQLiteAdapter {
         upsert: connection.prepare(`
           INSERT INTO jetavie_kv (key, value, expires_at, updated_at) VALUES (?, ?, ?, ?)
           ON CONFLICT(key) DO UPDATE SET value=excluded.value, expires_at=excluded.expires_at, updated_at=excluded.updated_at
-        `)
+        `),
+        purgeExpiredAll: connection.prepare("DELETE FROM jetavie_kv WHERE typeof(expires_at) = 'integer' AND expires_at > 0 AND expires_at <= ?"),
+        purgeExpiredPrefix: connection.prepare("DELETE FROM jetavie_kv WHERE substr(key, 1, length(?)) = ? AND typeof(expires_at) = 'integer' AND expires_at > 0 AND expires_at <= ?"),
+        all: connection.prepare("SELECT key, value, expires_at FROM jetavie_kv WHERE expires_at IS NULL OR expires_at > ? OR typeof(expires_at) != 'integer' OR expires_at <= 0"),
+        allPrefix: connection.prepare("SELECT key, value, expires_at FROM jetavie_kv WHERE substr(key, 1, length(?)) = ? AND (expires_at IS NULL OR expires_at > ? OR typeof(expires_at) != 'integer' OR expires_at <= 0)"),
+        clearAll: connection.prepare('DELETE FROM jetavie_kv'),
+        clearPrefix: connection.prepare('DELETE FROM jetavie_kv WHERE substr(key, 1, length(?)) = ?'),
+        countAll: connection.prepare('SELECT COUNT(*) AS count FROM jetavie_kv'),
+        exists: connection.prepare('SELECT 1 FROM jetavie_kv WHERE key = ?'),
+        deleteAll: connection.prepare('DELETE FROM jetavie_kv')
       };
       return this;
     } catch (error) {
@@ -160,27 +169,15 @@ export class SQLiteAdapter {
     this.assertConnected();
     const now = Date.now();
 
-    // Purge expired rows in SQL before reading. This avoids allocating an
-    // intermediate array of every row (and a second array of expired keys).
+    // Reuse the two bounded query shapes; no per-call SQL preparation.
     if (!this.options.readonly) {
-      if (prefix) {
-        this.db.prepare(
-          "DELETE FROM jetavie_kv WHERE substr(key, 1, length(?)) = ? AND typeof(expires_at) = 'integer' AND expires_at > 0 AND expires_at <= ?"
-        ).run(prefix, prefix, now);
-      } else {
-        this.db.prepare(
-          "DELETE FROM jetavie_kv WHERE typeof(expires_at) = 'integer' AND expires_at > 0 AND expires_at <= ?"
-        ).run(now);
-      }
+      if (prefix) this.statements.purgeExpiredPrefix.run(prefix, prefix, now);
+      else this.statements.purgeExpiredAll.run(now);
     }
 
-    const where = prefix
-      ? `WHERE substr(key, 1, length(?)) = ? AND (expires_at IS NULL OR expires_at > ? OR typeof(expires_at) != 'integer' OR expires_at <= 0)`
-      : `WHERE expires_at IS NULL OR expires_at > ? OR typeof(expires_at) != 'integer' OR expires_at <= 0`;
-    const statement = this.db.prepare(
-      `SELECT key, value, expires_at FROM jetavie_kv ${where}`
-    );
-    const rows = prefix ? statement.iterate(prefix, prefix, now) : statement.iterate(now);
+    const rows = prefix
+      ? this.statements.allPrefix.iterate(prefix, prefix, now)
+      : this.statements.all.iterate(now);
     const result = {};
     for (const row of rows) {
       this.validateExpiresAt(row.expires_at, row.key);
@@ -194,8 +191,8 @@ export class SQLiteAdapter {
   async clear(prefix = '') {
     this.assertConnected();
     if (this.options.readonly) throw new ReadOnlyError();
-    if (!prefix) this.db.prepare('DELETE FROM jetavie_kv').run();
-    else this.db.prepare('DELETE FROM jetavie_kv WHERE substr(key, 1, length(?)) = ?').run(prefix, prefix);
+    if (!prefix) this.statements.clearAll.run();
+    else this.statements.clearPrefix.run(prefix, prefix);
   }
 
   async backup(destination, options = {}) {
@@ -216,13 +213,12 @@ export class SQLiteAdapter {
     this.assertConnected();
     if (this.options.readonly) throw new ReadOnlyError();
     const replace = this.db.transaction(snapshot => {
-      const previousCount = this.db.prepare('SELECT COUNT(*) AS count FROM jetavie_kv').get().count;
-      const exists = this.db.prepare('SELECT 1 FROM jetavie_kv WHERE key = ?');
+      const previousCount = this.statements.countAll.get().count;
       let retained = 0;
       for (const key in snapshot) {
-        if (Object.hasOwn(snapshot, key) && exists.get(key)) retained++;
+        if (Object.hasOwn(snapshot, key) && this.statements.exists.get(key)) retained++;
       }
-      this.db.prepare('DELETE FROM jetavie_kv').run();
+      this.statements.deleteAll.run();
       const now = Date.now();
       for (const key in snapshot) {
         if (!Object.hasOwn(snapshot, key)) continue;
