@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { JetavieDB, UnsupportedOperationError } from '../src/index.js';
+import { JetavieDB, UnsupportedOperationError, CorruptDatabaseError } from '../src/index.js';
 
 test('JSON adapter persists absolute TTL expiry across reconnects', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'jetavie-json-ttl-reopen-'));
@@ -277,6 +277,38 @@ test('database can retry JSON connect after a filesystem initialization failure'
     await db.set('recovered', { ok: true });
     assert.deepEqual(await db.get('recovered'), { ok: true });
     await db.close();
+  } finally {
+    await db.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+
+test('SQLite rejects corrupt expiry storage classes and malformed JSON values', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-sqlite-corruption-'));
+  const path = join(dir, 'data.db');
+  const db = new JetavieDB({ adapter: 'sqlite', path });
+  try {
+    await db.connect();
+    await db.set('bad-expiry', { safe: true });
+    await db.set('bad-json', { safe: true });
+
+    // Simulate on-disk corruption without bypassing the adapter's read path.
+    db.adapter.db.prepare('UPDATE jetavie_kv SET expires_at = ? WHERE key = ?').run('not-an-integer', 'bad-expiry');
+    db.adapter.db.prepare('UPDATE jetavie_kv SET value = ? WHERE key = ?').run('{broken', 'bad-json');
+
+    await assert.rejects(
+      () => db.get('bad-expiry'),
+      error => error instanceof CorruptDatabaseError && error.code === 'DB_CORRUPT_DATABASE'
+    );
+    await assert.rejects(
+      () => db.get('bad-json'),
+      error => error instanceof CorruptDatabaseError && error.code === 'DB_CORRUPT_DATABASE'
+    );
+    await assert.rejects(
+      () => db.all(),
+      error => error instanceof CorruptDatabaseError && error.code === 'DB_CORRUPT_DATABASE'
+    );
   } finally {
     await db.close();
     await rm(dir, { recursive: true, force: true });
