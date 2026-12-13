@@ -450,7 +450,7 @@ test('JSON acknowledged writes survive abrupt process termination and reopen', a
     'await db.connect();',
     "await db.set('committed-before-exit', { durable: true });",
     'process.exit(0);'
-  ].join('\\n');
+  ].join('\n');
 
   try {
     await new Promise((resolve, reject) => {
