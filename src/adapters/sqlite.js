@@ -221,7 +221,7 @@ export class SQLiteAdapter {
       const sameFile = targetStat &&
         sourceStat.dev === targetStat.dev && sourceStat.ino === targetStat.ino;
       if (targetRealPath === sourceRealPath || sameFile) {
-        throw new TypeError('Backup destination must not refer to the source database file.');
+        throw new TypeError('Backup destination must not be the source database file or an alias of it.');
       }
     }
 
