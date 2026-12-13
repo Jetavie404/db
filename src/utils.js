@@ -53,10 +53,7 @@ export function assertJsonValue(value, path = '$', seen = new WeakSet()) {
 }
 
 export function validateSetOptions(options = {}) {
-  if (!options || typeof options !== 'object' || Array.isArray(options) ||
-      (Object.getPrototypeOf(options) !== Object.prototype && Object.getPrototypeOf(options) !== null)) {
-    throw new TypeError('Set options must be a plain object.');
-  }
+  validatePlainObject(options, 'Set options');
   if (options.ttl !== undefined && (
     !Number.isFinite(options.ttl) ||
     options.ttl <= 0 ||
@@ -71,5 +68,17 @@ export function validatePlainObject(value, label) {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
       (Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null)) {
     throw new TypeError(`${label} must be a plain object.`);
+  }
+
+  // Inspect descriptors before reading properties so validation never invokes
+  // getters or silently ignores symbols and non-enumerable fields.
+  for (const key of Reflect.ownKeys(value)) {
+    if (typeof key !== 'string') {
+      throw new TypeError(`${label} must not contain symbol properties.`);
+    }
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (!descriptor.enumerable || !Object.hasOwn(descriptor, 'value')) {
+      throw new TypeError(`${label} must contain only enumerable data properties; accessors are not supported.`);
+    }
   }
 }

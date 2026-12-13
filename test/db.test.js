@@ -5,6 +5,41 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { JetavieDB, JsonAdapter, NotConnectedError, ReadOnlyError, UnsupportedOperationError, CorruptDatabaseError } from '../src/index.js';
 
+test('API option and operation objects reject accessors without executing them', async () => {
+  const db = new JetavieDB({ adapter: 'memory' });
+  await db.connect();
+  let getterCalls = 0;
+
+  const setOptions = {};
+  Object.defineProperty(setOptions, 'ttl', {
+    enumerable: true,
+    get() { getterCalls++; return 1000; }
+  });
+  await assert.rejects(() => db.set('unsafe-options', 'value', setOptions), /accessors are not supported/i);
+
+  const operation = { key: 'unsafe-batch' };
+  Object.defineProperty(operation, 'type', {
+    enumerable: true,
+    get() { getterCalls++; return 'set'; }
+  });
+  await assert.rejects(() => db.batch([operation]), /accessors are not supported/i);
+
+  const importOptions = {};
+  Object.defineProperty(importOptions, 'mode', {
+    enumerable: true,
+    get() { getterCalls++; return 'replace'; }
+  });
+  await assert.rejects(() => db.import({
+    format: '@jetavie/db',
+    version: 1,
+    data: {}
+  }, importOptions), /accessors are not supported/i);
+
+  assert.equal(getterCalls, 0);
+  assert.deepEqual(await db.all(), {});
+  await db.close();
+});
+
 test('memory adapter supports core operations and collections', async () => {
   const db = new JetavieDB({ adapter: 'memory' });
   await db.connect();

@@ -99,3 +99,6 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 - Jangan menandai fitur selesai hanya karena kodenya ada; test dan dokumentasi wajib ada.
 - Hindari breaking change setelah API v1.0.0 dirilis.
 - Jangan merilis v1.0.0 hanya karena semua fitur sudah dibuat. Release harus melewati seluruh quality gate di atas.
+
+## Input validation hardening
+- [x] Reject accessor, symbol, and non-enumerable properties in API option and operation objects before reading values.
