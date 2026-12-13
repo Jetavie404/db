@@ -10,7 +10,10 @@ import JetavieDB, {
   type BatchOperation,
   type JetavieDBOptions,
   type SetOptions,
-  type StorageAdapter
+  type StorageAdapter,
+  type SQLiteAdapterOptions,
+  type JsonAdapterOptions,
+  type SQLiteBackupOptions
 } from '@jetavie/db';
 
 const options: JetavieDBOptions = { adapter: 'memory' };
@@ -49,9 +52,16 @@ const importResult = db.import({
   data: { healthy: true }
 }, { mode: 'replace' });
 const setOptions: SetOptions = { ttl: 5000 };
+const sqliteOptions: SQLiteAdapterOptions = { path: ':memory:', timeout: 1000, readonly: true };
+const jsonOptions: JsonAdapterOptions = { path: './data.json' };
+const backupOptions: SQLiteBackupOptions = { progress: ({ totalPages, remainingPages }) => totalPages - remainingPages };
+// @ts-expect-error SQLite-only options are not accepted by the JSON adapter.
+new JsonAdapter({ readonly: true });
+// @ts-expect-error JSON adapter only accepts its path option.
+new JsonAdapter({ timeout: 1000 });
 const adapters: StorageAdapter[] = [
-  new SQLiteAdapter({ path: ':memory:' }),
-  new JsonAdapter({ path: './data.json' }),
+  new SQLiteAdapter(sqliteOptions),
+  new JsonAdapter(jsonOptions),
   new MemoryAdapter()
 ];
 const errors: JetavieError[] = [
@@ -72,3 +82,4 @@ void importResult;
 void setOptions;
 void adapters;
 void errors;
+void backupOptions;

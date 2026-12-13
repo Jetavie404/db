@@ -12,6 +12,10 @@ export interface JetavieDBOptions {
   fileMustExist?: boolean;
 }
 
+export interface SQLiteAdapterOptions { path?: string; timeout?: number; readonly?: boolean; fileMustExist?: boolean; }
+export interface JsonAdapterOptions { path?: string; }
+export interface SQLiteBackupOptions { attached?: string; progress?: (info: { totalPages: number; remainingPages: number }) => number | void; }
+
 export interface SetOptions { /** TTL in milliseconds. */ ttl?: number; }
 export interface StorageAdapter {
   connect(): Promise<unknown>;
@@ -22,7 +26,7 @@ export interface StorageAdapter {
   update?(key: string, patch: Record<string, unknown>): Promise<unknown>;
   increment?(key: string, amount?: number): Promise<number>;
   batch?(operations: BatchOperation[]): Promise<unknown[]>;
-  backup?(destination: string, options?: { attached?: string; progress?: (info: { totalPages: number; remainingPages: number }) => number | void }): Promise<{ totalPages: number; remainingPages: number }>;
+  backup?(destination: string, options?: SQLiteBackupOptions): Promise<{ totalPages: number; remainingPages: number }>;
   all(prefix?: string): Promise<Record<string, unknown>>;
   clear(prefix?: string): Promise<void>;
   replaceAll?(data: Record<string, unknown>): Promise<number>;
@@ -36,7 +40,7 @@ export type BatchOperation =
   | { type: 'update'; key: string; patch: Record<string, unknown> };
 
 export declare class JetavieDB {
-  constructor(options?: JetavieDBOptions);
+  constructor(options?: SQLiteAdapterOptions);
   connect(): Promise<this>;
   get<T = unknown>(key: string): Promise<T | null>;
   set<T = unknown>(key: string, value: T, options?: SetOptions): Promise<T>;
@@ -87,7 +91,7 @@ export declare class SQLiteAdapter implements StorageAdapter {
 }
 
 export declare class JsonAdapter implements StorageAdapter {
-  constructor(options?: JetavieDBOptions);
+  constructor(options?: JsonAdapterOptions);
   connect(): Promise<this>;
   get(key: string): Promise<unknown | null>;
   set(key: string, value: unknown, options?: SetOptions): Promise<unknown>;
