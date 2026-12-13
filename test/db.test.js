@@ -426,6 +426,24 @@ test('custom adapter fallback update and increment work without optional methods
   await db.close();
 });
 
+test('import rejects accessor and unsupported snapshot properties without executing getters', async () => {
+  const db = new JetavieDB({ adapter: 'memory' });
+  await db.connect();
+  let getterCalls = 0;
+  const data = {};
+  Object.defineProperty(data, 'dangerous', {
+    enumerable: true,
+    get() { getterCalls++; return 'unexpected'; }
+  });
+  const snapshot = { format: '@jetavie/db', version: 1, data };
+
+  await assert.rejects(() => db.import(snapshot), /accessors are not supported/i);
+  assert.equal(getterCalls, 0);
+  assert.deepEqual(await db.all(), {});
+  await db.close();
+});
+
+
 test('import rejects invalid options without mutating existing data', async () => {
   const db = new JetavieDB({ adapter: 'memory' });
   await db.connect();
