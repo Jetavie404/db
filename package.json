@@ -45,5 +45,16 @@
   "sideEffects": false,
   "devDependencies": {
     "typescript": "^5.9.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Jetavie404/db.git"
+  },
+  "homepage": "https://github.com/Jetavie404/db#readme",
+  "bugs": {
+    "url": "https://github.com/Jetavie404/db/issues"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
