@@ -119,7 +119,9 @@ export class MemoryAdapter {
       nextStore.set(key, { value: structuredClone(data[key]), expiresAt: null });
       if (this.store.has(key)) retained++;
     }
-    return Math.max(0, this.store.size - retained);
+    const deleted = Math.max(0, this.store.size - retained);
+    this.store = nextStore;
+    return deleted;
   }
 
   async close() { this.connected = false; }
