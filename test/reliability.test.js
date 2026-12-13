@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { link, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -434,6 +435,43 @@ test('JSON queued clear and batch preserve invocation order under concurrent sch
     await reopened.close();
   } finally {
     await db.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+
+test('JSON acknowledged writes survive abrupt process termination and reopen', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-json-process-exit-'));
+  const path = join(dir, 'data.json');
+  const moduleUrl = new URL('../src/index.js', import.meta.url).href;
+  const script = [
+    `import JetavieDB from ${JSON.stringify(moduleUrl)};`,
+    `const db = new JetavieDB({ adapter: 'json', path: ${JSON.stringify(path)} });`,
+    'await db.connect();',
+    "await db.set('committed-before-exit', { durable: true });",
+    'process.exit(0);'
+  ].join('\\n');
+
+  try {
+    await new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, ['--input-type=module', '-e', script], {
+        stdio: 'ignore'
+      });
+      child.once('error', reject);
+      child.once('exit', (code, signal) => {
+        if (code === 0) resolve();
+        else reject(new Error(`JSON writer subprocess exited with code ${code} and signal ${signal}.`));
+      });
+    });
+
+    const reopened = new JetavieDB({ adapter: 'json', path });
+    await reopened.connect();
+    try {
+      assert.deepEqual(await reopened.get('committed-before-exit'), { durable: true });
+    } finally {
+      await reopened.close();
+    }
+  } finally {
     await rm(dir, { recursive: true, force: true });
   }
 });
