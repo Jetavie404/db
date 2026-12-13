@@ -274,6 +274,26 @@ npm test
 
 Lihat [ROADMAP.md](./ROADMAP.md) untuk rencana pengembangan dan quality gate sebelum rilis 1.0.0.
 
+## Contoh dan benchmark
+
+Contoh runnable tersedia di `examples/basic.js`:
+
+```bash
+node examples/basic.js
+```
+
+Jalankan benchmark indikatif untuk membandingkan operasi dasar antar-adapter:
+
+```bash
+npm run benchmark
+# atau atur jumlah operasi:
+JETAVIE_BENCH_ITERATIONS=5000 npm run benchmark
+```
+
+Benchmark melaporkan throughput operasi tulis dan pembacaan serta perubahan RSS proses. Hasil dipengaruhi CPU, filesystem, versi Node.js, dan konfigurasi mesin; jangan gunakan satu hasil benchmark sebagai klaim performa universal. Jalankan beberapa kali pada mesin target dengan data dan beban yang menyerupai aplikasi sebenarnya.
+
+Riwayat perubahan dicatat di [CHANGELOG.md](./CHANGELOG.md).
+
 ## License
 
 MIT

@@ -17,7 +17,10 @@
     "src",
     "README.md",
     "ROADMAP.md",
-    "LICENSE"
+    "LICENSE",
+    "examples",
+    "bench",
+    "CHANGELOG.md"
   ],
   "engines": {
     "node": ">=20"
@@ -26,7 +29,8 @@
     "test": "node --test",
     "test:watch": "node --test --watch",
     "typecheck": "tsc --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext type-tests/public-api.ts",
-    "prepublishOnly": "npm test && npm run typecheck"
+    "prepublishOnly": "npm test && npm run typecheck",
+    "benchmark": "node ./bench/adapters.js"
   },
   "keywords": [
     "jetavie",

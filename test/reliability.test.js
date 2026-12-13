@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { link, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { JetavieDB, UnsupportedOperationError, CorruptDatabaseError } from '../src/index.js';
@@ -374,6 +374,66 @@ test('concurrent JSON increments are serialized and durable after reopen', async
     assert.equal(await db.get('counter'), 100);
   } finally {
     if (db) await db.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+
+test('SQLite backup rejects symlink and hard-link aliases of the live source', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-sqlite-backup-alias-'));
+  const sourcePath = join(dir, 'source.db');
+  const symlinkPath = join(dir, 'source-link.db');
+  const hardlinkPath = join(dir, 'source-hardlink.db');
+  const db = new JetavieDB({ adapter: 'sqlite', path: sourcePath });
+  try {
+    await db.connect();
+    await db.set('safe', true);
+    await symlink(sourcePath, symlinkPath);
+    await link(sourcePath, hardlinkPath);
+
+    await assert.rejects(
+      () => db.backup(sourcePath),
+      error => error instanceof TypeError && /source database/i.test(error.message)
+    );
+    await assert.rejects(
+      () => db.backup(symlinkPath),
+      error => error instanceof TypeError && /source database/i.test(error.message)
+    );
+    await assert.rejects(
+      () => db.backup(hardlinkPath),
+      error => error instanceof TypeError && /source database/i.test(error.message)
+    );
+    assert.equal(await db.get('safe'), true);
+  } finally {
+    await db.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('JSON queued clear and batch preserve invocation order under concurrent scheduling', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-json-queue-order-'));
+  const path = join(dir, 'data.json');
+  const db = new JetavieDB({ adapter: 'json', path });
+  try {
+    await db.connect();
+    await db.set('scope:old', 1);
+
+    const clear = db.clear('scope:');
+    const write = db.batch([
+      { type: 'set', key: 'scope:new', value: 2 },
+      { type: 'increment', key: 'scope:new', amount: 3 }
+    ]);
+    await Promise.all([clear, write]);
+
+    assert.deepEqual(await db.all('scope:'), { 'scope:new': 5 });
+    await db.close();
+
+    const reopened = new JetavieDB({ adapter: 'json', path });
+    await reopened.connect();
+    assert.deepEqual(await reopened.all('scope:'), { 'scope:new': 5 });
+    await reopened.close();
+  } finally {
+    await db.close();
     await rm(dir, { recursive: true, force: true });
   }
 });

@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3';
-import { mkdir } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
+import { mkdir, realpath, stat } from 'node:fs/promises';
+import { basename, dirname, resolve } from 'node:path';
 import { CorruptDatabaseError, NotConnectedError, ReadOnlyError } from '../errors.js';
 import { validatePlainObject } from '../utils.js';
 
@@ -201,10 +201,30 @@ export class SQLiteAdapter {
     }
     validatePlainObject(options, 'Backup options');
     const target = resolve(destination);
-    if (this.path !== ':memory:' && target === this.path) {
-      throw new TypeError('Backup destination must not be the source database file.');
-    }
     await mkdir(dirname(target), { recursive: true });
+
+    if (this.path !== ':memory:') {
+      // Resolve aliases as well as lexical paths: a symlink or hard link to
+      // the live database must never be handed to SQLite's backup API.
+      const [sourceRealPath, sourceStat] = await Promise.all([
+        realpath(this.path),
+        stat(this.path)
+      ]);
+      let targetRealPath;
+      let targetStat = null;
+      try {
+        [targetRealPath, targetStat] = await Promise.all([realpath(target), stat(target)]);
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+        targetRealPath = resolve(await realpath(dirname(target)), basename(target));
+      }
+      const sameFile = targetStat &&
+        sourceStat.dev === targetStat.dev && sourceStat.ino === targetStat.ino;
+      if (targetRealPath === sourceRealPath || sameFile) {
+        throw new TypeError('Backup destination must not refer to the source database file.');
+      }
+    }
+
     return this.db.backup(target, options);
   }
 

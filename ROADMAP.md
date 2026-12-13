@@ -31,7 +31,7 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 - [x] SQLite `has()` membersihkan metadata key yang sudah kedaluwarsa secara konsisten dengan `get()`.
 - [x] Validasi opsi busy timeout dan uji lock contention hingga `SQLITE_BUSY` sesuai timeout.
 - [x] JSON batch queue, temporary file replacement, dan isolasi pembacaan dalam satu adapter instance.
-- [ ] JSON recovery dan file locking lintas proses.
+- [ ] JSON recovery dan file locking lintas proses (tetap tidak didukung; multi-process writer harus memakai SQLite).
 - [x] JSON write menggunakan temporary file unik, file fsync, atomic rename, dan cleanup saat gagal (single-instance queue; directory fsync belum dijamin).
 - [x] SQLite online backup API dengan snapshot file penuh dan pengujian restore melalui koneksi baru.
 - [ ] Restore helper terkelola dengan prosedur aman saat koneksi aktif.
@@ -44,10 +44,10 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 - [x] Deteksi nilai SQLite rusak dan expiry metadata tidak valid dengan `DB_CORRUPT_DATABASE`.
 - [x] Validasi expiry metadata JSON sebagai integer milidetik positif yang aman; record rusak ditolak saat connect, termasuk timestamp di luar safe integer dan tipe data yang salah.
 - [x] Uji SQLite busy timeout dan retry connect setelah inisialisasi gagal.
-- [ ] Uji crash/reopen JSON, disk full, dan permission error.
+- [ ] Uji crash/reopen JSON, disk full, dan permission error (butuh subprocess/filesystem fault-injection khusus).
 - [x] Validasi serialisasi menolak accessor, symbol key, properti non-enumerable, properti tambahan array, sparse array, dan array subclass agar tidak ada data yang hilang diam-diam atau getter yang dieksekusi.
 - [x] Import snapshot menerapkan validasi descriptor yang sama sebelum enumerasi data; regression test memastikan getter tidak pernah dijalankan.
-- [ ] Audit keamanan path, key, serialisasi, dan data corruption.
+- [x] Audit keamanan backup SQLite terhadap path alias, symlink, dan hard link; cakupan path/key/serialisasi/data corruption terus diperluas.
 
 ## Phase 4 — Adapter & Compatibility
 - [x] Dokumentasikan kontrak CRUD/batch custom adapter dan tambahkan fixture conformance untuk lifecycle, CRUD, batch, rollback, serta propagasi error.
@@ -74,14 +74,14 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 ## Phase 6 — Developer Experience
 - [ ] README final dan API reference lengkap.
 - [x] TypeScript public API compile-time checks dijalankan di CI dengan TypeScript strict mode.
-- [ ] Contoh project runnable.
+- [x] Contoh project runnable dasar untuk SQLite dan lifecycle.
 - [ ] Bot tester / CLI untuk memeriksa adapter dan database.
 - [ ] Debug logging opsional dan hooks.
-- [ ] Benchmark realistis untuk SQLite, JSON, dan Memory.
+- [x] Harness benchmark SQLite, JSON, dan Memory tersedia; angka wajib diukur pada environment target dan bukan klaim performa universal.
 - [x] Package contents audit, `npm pack --dry-run`, clean install tarball, dan runtime smoke test di CI.
 - [x] Tambahkan package self-reference dan named-export smoke test untuk public entry point.
 - [ ] Reproducible install dengan package-lock dan `npm ci` untuk development/CI.
-- [ ] Changelog dan migration guide.
+- [x] Changelog awal tersedia; migration guide menunggu API mendekati stabil.
 
 ## Phase 7 — Release 1.0.0
 - [ ] Seluruh critical/high priority issue ditutup.
