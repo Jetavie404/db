@@ -487,3 +487,37 @@ test('JSON acknowledged writes survive abrupt process termination and reopen', a
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+
+test('JSON startup recovers the last committed snapshot and ignores an interrupted temp write', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-json-interrupted-write-'));
+  const path = join(dir, 'data.json');
+  let db;
+  try {
+    db = new JetavieDB({ adapter: 'json', path });
+    await db.connect();
+    await db.set('committed', { version: 1 });
+    await db.close();
+    db = null;
+
+    // Simulate a process stopping after creating/writing its temporary
+    // snapshot but before the atomic rename commits it as the database.
+    await writeFile(`${path}.interrupted-process.partial.tmp`, '{"committed":');
+    db = new JetavieDB({ adapter: 'json', path });
+    await db.connect();
+    assert.deepEqual(await db.get('committed'), { version: 1 });
+    assert.equal(await db.get('uncommitted'), null);
+    await db.set('after-recovery', true);
+    await db.close();
+    db = null;
+
+    const reopened = new JetavieDB({ adapter: 'json', path });
+    await reopened.connect();
+    assert.deepEqual(await reopened.get('committed'), { version: 1 });
+    assert.equal(await reopened.get('after-recovery'), true);
+    await reopened.close();
+  } finally {
+    if (db) await db.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
