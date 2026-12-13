@@ -90,6 +90,35 @@ test('database validates keys, portable JSON values, and TTL options', async () 
   await db.close();
 });
 
+test('JSON validation rejects values that stringify would silently alter', async () => {
+  const db = new JetavieDB({ adapter: 'memory' });
+  await db.connect();
+
+  let getterCalls = 0;
+  const accessor = {};
+  Object.defineProperty(accessor, 'secret', {
+    enumerable: true,
+    get() { getterCalls++; return 'value'; }
+  });
+  const hidden = {};
+  Object.defineProperty(hidden, 'secret', { value: 'value', enumerable: false });
+  const symbolKey = { [Symbol('hidden')]: 'value' };
+  const arrayExtra = ['valid'];
+  arrayExtra.note = 'not serialized';
+  const sparse = new Array(1);
+
+  for (const value of [accessor, hidden, symbolKey, arrayExtra, sparse]) {
+    await assert.rejects(() => db.set('invalid', value), /properties|sparse/i);
+  }
+  assert.equal(getterCalls, 0, 'validation must not execute getters');
+  assert.equal(await db.has('invalid'), false);
+
+  const safe = { nested: [{ value: 1 }], ['__proto__']: { safe: true } };
+  await db.set('safe', safe);
+  assert.deepEqual(await db.get('safe'), safe);
+  await db.close();
+});
+
 test('TTL works consistently across all adapters', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'jetavie-ttl-'));
   try {
