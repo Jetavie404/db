@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3';
-import { mkdir, realpath, stat } from 'node:fs/promises';
+import { mkdir, realpath, rename, rm, stat } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import { basename, dirname, resolve } from 'node:path';
 import { CorruptDatabaseError, NotConnectedError, ReadOnlyError } from '../errors.js';
 import { validatePlainObject } from '../utils.js';
@@ -225,7 +226,16 @@ export class SQLiteAdapter {
       }
     }
 
-    return this.db.backup(target, options);
+    // Back up to a unique sibling file first, then atomically replace the
+    // destination directory entry. This avoids writing through a destination
+    // hard link/symlink if the path is swapped after the alias check above.
+    const temporary = resolve(dirname(target), '.' + basename(target) + '.' + process.pid + '.' + randomUUID() + '.backup.tmp');
+    try {
+      await this.db.backup(temporary, options);
+      await rename(temporary, target);
+    } finally {
+      await rm(temporary, { force: true }).catch(() => {});
+    }
   }
 
   async replaceAll(data) {
