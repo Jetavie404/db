@@ -397,6 +397,12 @@ test('versioned export and import support merge and replace modes', async () => 
       assert.deepEqual(result, { imported: 2, deleted: 2 });
       assert.equal(await target.has('keep'), false);
       assert.deepEqual(await target.get('__proto__'), { safe: true });
+      const disjoint = await target.import({
+        format: '@jetavie/db', version: 1, data: { 'brand-new': true }
+      }, { mode: 'replace' });
+      assert.deepEqual(disjoint, { imported: 1, deleted: 2 });
+      assert.equal(await target.has('users:1'), false);
+      assert.equal(await target.get('brand-new'), true);
       await assert.rejects(() => target.import({ format: '@jetavie/db', version: 99, data: {} }), /unsupported/i);
       await assert.rejects(() => target.import({ format: '@jetavie/db', version: 1, data: { bad: undefined } }), /JSON-serializable/i);
       await Promise.all([source.close(), target.close()]);

@@ -217,15 +217,18 @@ export class SQLiteAdapter {
     if (this.options.readonly) throw new ReadOnlyError();
     const replace = this.db.transaction(snapshot => {
       const previousCount = this.db.prepare('SELECT COUNT(*) AS count FROM jetavie_kv').get().count;
+      const exists = this.db.prepare('SELECT 1 FROM jetavie_kv WHERE key = ?');
+      let retained = 0;
+      for (const key in snapshot) {
+        if (Object.hasOwn(snapshot, key) && exists.get(key)) retained++;
+      }
       this.db.prepare('DELETE FROM jetavie_kv').run();
-      let imported = 0;
       const now = Date.now();
       for (const key in snapshot) {
         if (!Object.hasOwn(snapshot, key)) continue;
         this.statements.upsert.run(key, JSON.stringify(snapshot[key]), null, now);
-        imported++;
       }
-      return Math.max(0, previousCount - imported);
+      return Math.max(0, previousCount - retained);
     });
     return replace.immediate(data);
   }
