@@ -17,6 +17,12 @@ import JetavieDB, {
 } from '@jetavie/db';
 
 const options: JetavieDBOptions = { adapter: 'memory' };
+const sqliteDbOptions: JetavieDBOptions = { adapter: 'sqlite', path: './data.db', timeout: 1000 };
+const jsonDbOptions: JetavieDBOptions = { adapter: 'json', path: './data.json' };
+// @ts-expect-error SQLite-only settings are not valid for JSON databases.
+const invalidJsonDbOptions: JetavieDBOptions = { adapter: 'json', readonly: true };
+// @ts-expect-error Memory databases do not accept filesystem settings.
+const invalidMemoryDbOptions: JetavieDBOptions = { adapter: 'memory', path: './data.db' };
 const db = new JetavieDB(options);
 const count: Promise<number> = db.increment('counter');
 const decremented: Promise<number> = db.decrement('counter', 2);
@@ -71,7 +77,7 @@ const errors: JetavieError[] = [
   new CorruptDatabaseError()
 ];
 
-void count;
+void sqliteDbOptions;\nvoid jsonDbOptions;\nvoid invalidJsonDbOptions;\nvoid invalidMemoryDbOptions;\nvoid count;
 void decremented;
 void user;
 void collectionRows;

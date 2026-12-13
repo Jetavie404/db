@@ -4,13 +4,11 @@ export declare class ReadOnlyError extends JetavieError {}
 export declare class UnsupportedOperationError extends JetavieError { readonly operation: string; }
 export declare class CorruptDatabaseError extends JetavieError {}
 
-export interface JetavieDBOptions {
-  adapter?: 'sqlite' | 'json' | 'memory' | StorageAdapter;
-  path?: string;
-  timeout?: number;
-  readonly?: boolean;
-  fileMustExist?: boolean;
-}
+export type JetavieDBOptions =
+  | ({ adapter?: 'sqlite' } & SQLiteAdapterOptions)
+  | ({ adapter: 'json' } & JsonAdapterOptions)
+  | { adapter: 'memory' }
+  | { adapter: StorageAdapter };
 
 export interface SQLiteAdapterOptions { path?: string; timeout?: number; readonly?: boolean; fileMustExist?: boolean; }
 export interface JsonAdapterOptions { path?: string; }
