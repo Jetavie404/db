@@ -257,14 +257,12 @@ export class JsonAdapter {
     const execute = async () => {
       const previousStore = this.store;
       const nextStore = Object.create(null);
-      let imported = 0;
       for (const key in data) {
         if (!Object.hasOwn(data, key)) continue;
         Object.defineProperty(nextStore, key, {
           value: { value: structuredClone(data[key]), expiresAt: null },
           enumerable: true, configurable: true, writable: true
         });
-        imported++;
       }
       let previousCount = 0;
       for (const key in previousStore) if (Object.hasOwn(previousStore, key)) previousCount++;

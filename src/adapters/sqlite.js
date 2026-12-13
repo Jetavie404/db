@@ -58,8 +58,7 @@ export class SQLiteAdapter {
         clearAll: connection.prepare('DELETE FROM jetavie_kv'),
         clearPrefix: connection.prepare('DELETE FROM jetavie_kv WHERE substr(key, 1, length(?)) = ?'),
         countAll: connection.prepare('SELECT COUNT(*) AS count FROM jetavie_kv'),
-        exists: connection.prepare('SELECT 1 FROM jetavie_kv WHERE key = ?'),
-        deleteAll: connection.prepare('DELETE FROM jetavie_kv')
+        exists: connection.prepare('SELECT 1 FROM jetavie_kv WHERE key = ?')
       };
       return this;
     } catch (error) {
@@ -218,7 +217,7 @@ export class SQLiteAdapter {
       for (const key in snapshot) {
         if (Object.hasOwn(snapshot, key) && this.statements.exists.get(key)) retained++;
       }
-      this.statements.deleteAll.run();
+      this.statements.clearAll.run();
       const now = Date.now();
       for (const key in snapshot) {
         if (!Object.hasOwn(snapshot, key)) continue;
