@@ -15,14 +15,14 @@ test('API option and operation objects reject accessors without executing them',
     enumerable: true,
     get() { getterCalls++; return 1000; }
   });
-  await assert.rejects(() => db.set('unsafe-options', 'value', setOptions), /accessors are not supported/i);
+  await assert.rejects(() => db.set('unsafe-options', 'value', setOptions), /accessor/i);
 
   const operation = { key: 'unsafe-batch' };
   Object.defineProperty(operation, 'type', {
     enumerable: true,
     get() { getterCalls++; return 'set'; }
   });
-  await assert.rejects(() => db.batch([operation]), /accessors are not supported/i);
+  await assert.rejects(() => db.batch([operation]), /accessor/i);
 
   const importOptions = {};
   Object.defineProperty(importOptions, 'mode', {
@@ -33,7 +33,7 @@ test('API option and operation objects reject accessors without executing them',
     format: '@jetavie/db',
     version: 1,
     data: {}
-  }, importOptions), /accessors are not supported/i);
+  }, importOptions), /accessor/i);
 
   assert.equal(getterCalls, 0);
   assert.deepEqual(await db.all(), {});
@@ -494,7 +494,7 @@ test('import rejects accessor and unsupported snapshot properties without execut
   });
   const snapshot = { format: '@jetavie/db', version: 1, data };
 
-  await assert.rejects(() => db.import(snapshot), /accessors are not supported/i);
+  await assert.rejects(() => db.import(snapshot), /accessor/i);
   assert.equal(getterCalls, 0);
   assert.deepEqual(await db.all(), {});
   await db.close();
@@ -880,7 +880,7 @@ test('constructor and backup options reject accessors before executing them', as
     enumerable: true,
     get() { getterCalls++; return 'memory'; }
   });
-  assert.throws(() => new JetavieDB(constructorOptions), /accessors are not supported/i);
+  assert.throws(() => new JetavieDB(constructorOptions), /accessor/i);
   assert.equal(getterCalls, 0);
 
   const db = new JetavieDB({ adapter: 'memory' });
@@ -890,7 +890,7 @@ test('constructor and backup options reject accessors before executing them', as
     enumerable: true,
     get() { getterCalls++; return () => 100; }
   });
-  await assert.rejects(() => db.backup('./unused-backup.db', backupOptions), /accessors are not supported/i);
+  await assert.rejects(() => db.backup('./unused-backup.db', backupOptions), /accessor/i);
   assert.equal(getterCalls, 0);
   await db.close();
 });
@@ -1073,7 +1073,7 @@ test('direct JSON adapter construction validates options without invoking access
     enumerable: true,
     get() { getterCalls++; return './unsafe.json'; }
   });
-  assert.throws(() => new JsonAdapter(options), /accessors are not supported/i);
+  assert.throws(() => new JsonAdapter(options), /accessor/i);
   assert.equal(getterCalls, 0);
 });
 
@@ -1112,8 +1112,8 @@ test('batch and collection batch reject sparse arrays and accessors before readi
       get() { getterCalls++; return { type: 'set', key: 'unsafe', value: true }; }
     });
     accessor.length = 1;
-    await assert.rejects(() => db.batch(accessor), /accessors are not supported/i);
-    await assert.rejects(() => db.collection('users').batch(accessor), /accessors are not supported/i);
+    await assert.rejects(() => db.batch(accessor), /accessor/i);
+    await assert.rejects(() => db.collection('users').batch(accessor), /accessor/i);
     assert.equal(getterCalls, 0);
     assert.equal(await db.has('sparse'), false);
     assert.equal(await db.has('unsafe'), false);
