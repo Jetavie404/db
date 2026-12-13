@@ -1,0 +1,11 @@
+{
+  "name": "jetavie-db-telegram-tester",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node --env-file-if-exists=.env index.js" },
+  "dependencies": {
+    "@jetavie/db": "^0.1.0",
+    "@jetavie/telegram": "^0.4.0"
+  }
+}
