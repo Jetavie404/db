@@ -110,5 +110,17 @@ export class MemoryAdapter {
     for (const key of this.store.keys()) if (!prefix || key.startsWith(prefix)) this.store.delete(key);
   }
 
+  async replaceAll(data) {
+    this.assertConnected();
+    const nextStore = new Map();
+    let retained = 0;
+    for (const key in data) {
+      if (!Object.hasOwn(data, key)) continue;
+      nextStore.set(key, { value: structuredClone(data[key]), expiresAt: null });
+      if (this.store.has(key)) retained++;
+    }
+    return Math.max(0, this.store.size - retained);
+  }
+
   async close() { this.connected = false; }
 }

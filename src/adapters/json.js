@@ -251,6 +251,40 @@ export class JsonAdapter {
     return pending;
   }
 
+  async replaceAll(data) {
+    this.assertConnected();
+    const execute = async () => {
+      const previousStore = this.store;
+      const nextStore = Object.create(null);
+      let imported = 0;
+      for (const key in data) {
+        if (!Object.hasOwn(data, key)) continue;
+        Object.defineProperty(nextStore, key, {
+          value: { value: structuredClone(data[key]), expiresAt: null },
+          enumerable: true, configurable: true, writable: true
+        });
+        imported++;
+      }
+      let previousCount = 0;
+      for (const key in previousStore) if (Object.hasOwn(previousStore, key)) previousCount++;
+      let retained = 0;
+      for (const key in nextStore) {
+        if (Object.hasOwn(previousStore, key)) retained++;
+      }
+      this.store = nextStore;
+      try {
+        await this.persist();
+      } catch (error) {
+        this.store = previousStore;
+        throw error;
+      }
+      return Math.max(0, previousCount - retained);
+    };
+    const pending = this.writeQueue.then(execute);
+    this.writeQueue = pending.catch(() => {});
+    return pending;
+  }
+
   async close() {
     if (this.connected) await this.writeQueue;
     this.connected = false;

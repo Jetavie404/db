@@ -25,6 +25,7 @@ export interface StorageAdapter {
   backup?(destination: string, options?: { attached?: string; progress?: (info: { totalPages: number; remainingPages: number }) => number | void }): Promise<{ totalPages: number; remainingPages: number }>;
   all(prefix?: string): Promise<Record<string, unknown>>;
   clear(prefix?: string): Promise<void>;
+  replaceAll?(data: Record<string, unknown>): Promise<number>;
   close(): Promise<void>;
 }
 
@@ -82,6 +83,7 @@ export declare class SQLiteAdapter implements StorageAdapter {
   all(prefix?: string): Promise<Record<string, unknown>>;
   clear(prefix?: string): Promise<void>;
   close(): Promise<void>;
+  replaceAll(data: Record<string, unknown>): Promise<number>;
 }
 
 export declare class JsonAdapter implements StorageAdapter {
@@ -97,6 +99,7 @@ export declare class JsonAdapter implements StorageAdapter {
   all(prefix?: string): Promise<Record<string, unknown>>;
   clear(prefix?: string): Promise<void>;
   close(): Promise<void>;
+  replaceAll(data: Record<string, unknown>): Promise<number>;
 }
 
 export declare class MemoryAdapter implements StorageAdapter {
@@ -111,6 +114,7 @@ export declare class MemoryAdapter implements StorageAdapter {
   all(prefix?: string): Promise<Record<string, unknown>>;
   clear(prefix?: string): Promise<void>;
   close(): Promise<void>;
+  replaceAll(data: Record<string, unknown>): Promise<number>;
 }
 
 export default JetavieDB;
