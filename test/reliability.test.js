@@ -192,6 +192,35 @@ test('JSON clear uses a shallow atomic replacement and restores state when persi
   }
 });
 
+test('JSON backup creates an independent atomic snapshot and rejects source aliases', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-json-backup-'));
+  const sourcePath = join(dir, 'source.json');
+  const backupPath = join(dir, 'nested', 'backup.json');
+  const aliasPath = join(dir, 'source-link.json');
+  const source = new JetavieDB({ adapter: 'json', path: sourcePath });
+  let restored;
+  try {
+    await source.connect();
+    await source.set('profile', { name: 'Ada', active: true });
+    const result = await source.backup(backupPath);
+    assert.ok(result.bytes > 0);
+    await symlink(sourcePath, aliasPath);
+    await assert.rejects(() => source.backup(sourcePath), /source JSON database/i);
+    await assert.rejects(() => source.backup(aliasPath), /source JSON database/i);
+
+    restored = new JetavieDB({ adapter: 'json', path: backupPath });
+    await restored.connect();
+    assert.deepEqual(await restored.get('profile'), { name: 'Ada', active: true });
+
+    await source.set('profile', { name: 'Grace' });
+    assert.deepEqual(await restored.get('profile'), { name: 'Ada', active: true });
+  } finally {
+    if (restored) await restored.close();
+    await source.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('SQLite online backup creates an independent database that can be reopened', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'jetavie-sqlite-backup-'));
   const sourcePath = join(dir, 'source.db');
