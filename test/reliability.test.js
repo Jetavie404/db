@@ -326,3 +326,28 @@ test('SQLite rejects corrupt expiry storage classes and malformed JSON values', 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+
+test('JSON adapter reopens the last committed batch snapshot', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-json-durability-'));
+  const path = join(dir, 'data.json');
+  let db;
+  try {
+    db = new JetavieDB({ adapter: 'json', path });
+    await db.connect();
+    await db.batch([
+      { type: 'set', key: 'profile', value: { name: 'Ada', active: true } },
+      { type: 'set', key: 'counter', value: 7 },
+      { type: 'increment', key: 'counter', amount: 5 }
+    ]);
+    await db.close();
+
+    db = new JetavieDB({ adapter: 'json', path });
+    await db.connect();
+    assert.deepEqual(await db.get('profile'), { name: 'Ada', active: true });
+    assert.equal(await db.get('counter'), 12);
+  } finally {
+    if (db) await db.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
