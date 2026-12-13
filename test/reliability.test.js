@@ -154,3 +154,39 @@ test('custom adapter batch contract supports atomic operations and rollback', as
   assert.deepEqual(await db.get('profile'), { active: true });
   await db.close();
 });
+
+
+test('JSON clear uses a shallow atomic replacement and restores state when persistence fails', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-json-clear-'));
+  const path = join(dir, 'data.json');
+  const db = new JetavieDB({ adapter: 'json', path });
+  await db.connect();
+  try {
+    await db.batch([
+      ...Array.from({ length: 300 }, (_, index) => ({
+        type: 'set',
+        key: `remove:${index}`,
+        value: { index, nested: { stable: true } }
+      })),
+      { type: 'set', key: 'keep:one', value: { retained: true } }
+    ]);
+
+    const adapter = db.adapter;
+    const originalStore = adapter.store;
+    const originalPersist = adapter.persist.bind(adapter);
+    adapter.persist = async () => { throw new Error('simulated clear persistence failure'); };
+
+    await assert.rejects(() => db.clear('remove:'), /simulated clear persistence failure/);
+    assert.equal(adapter.store, originalStore);
+    assert.equal(await db.has('remove:150'), true);
+    assert.deepEqual(await db.get('keep:one'), { retained: true });
+
+    adapter.persist = originalPersist;
+    await db.clear('remove:');
+    assert.equal(await db.has('remove:150'), false);
+    assert.deepEqual(await db.get('keep:one'), { retained: true });
+  } finally {
+    await db.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});

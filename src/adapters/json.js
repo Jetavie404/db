@@ -213,9 +213,42 @@ export class JsonAdapter {
 
   async clear(prefix = '') {
     this.assertConnected();
-    await this.writeQueue;
-    const keys = Object.keys(this.store).filter(key => !prefix || key.startsWith(prefix));
-    if (keys.length) await this.batch(keys.map(key => ({ type: 'delete', key })));
+    const execute = async () => {
+      const previousStore = this.store;
+      const nextStore = Object.create(null);
+      let removed = false;
+
+      // Build a shallow replacement instead of allocating a key list,
+      // operation list, and deep rollback snapshot for every removed row.
+      // Stored values are immutable from outside the adapter, so retaining
+      // references to untouched rows is safe.
+      for (const key in previousStore) {
+        if (!Object.hasOwn(previousStore, key)) continue;
+        if (!prefix || key.startsWith(prefix)) {
+          removed = true;
+        } else {
+          Object.defineProperty(nextStore, key, {
+            value: previousStore[key],
+            enumerable: true,
+            configurable: true,
+            writable: true
+          });
+        }
+      }
+
+      if (!removed) return;
+      this.store = nextStore;
+      try {
+        await this.persist();
+      } catch (error) {
+        this.store = previousStore;
+        throw error;
+      }
+    };
+
+    const pending = this.writeQueue.then(execute);
+    this.writeQueue = pending.catch(() => {});
+    return pending;
   }
 
   async close() {
