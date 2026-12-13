@@ -56,6 +56,7 @@ export class SQLiteAdapter {
     } catch (error) {
       try { connection.close(); } catch { /* Keep the original initialization error. */ }
       this.db = null;
+      this.statements = null;
       throw error;
     }
   }
@@ -108,7 +109,7 @@ export class SQLiteAdapter {
     this.assertConnected();
     const present = this.readRow(key) !== null;
     if (!present && !this.options.readonly) {
-      this.db.prepare("DELETE FROM jetavie_kv WHERE key = ? AND typeof(expires_at) = 'integer' AND expires_at > 0 AND expires_at <= ?").run(key, Date.now());
+      this.statements.deleteExpired.run(key, Date.now());
     }
     return present;
   }
