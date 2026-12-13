@@ -1,19 +1,31 @@
 import JetavieDB, {
+  CorruptDatabaseError,
+  JetavieError,
+  JsonAdapter,
+  MemoryAdapter,
   NotConnectedError,
+  ReadOnlyError,
+  SQLiteAdapter,
+  UnsupportedOperationError,
   type BatchOperation,
   type JetavieDBOptions,
+  type SetOptions,
   type StorageAdapter
 } from '@jetavie/db';
 
 const options: JetavieDBOptions = { adapter: 'memory' };
 const db = new JetavieDB(options);
 const count: Promise<number> = db.increment('counter');
+const decremented: Promise<number> = db.decrement('counter', 2);
 const profile = db.collection<{ name: string }>('profiles');
 const user: Promise<{ name: string } | null> = profile.get('1001');
+const collectionRows: Promise<Record<string, { name: string }>> = profile.all();
 const operations: BatchOperation[] = [
-  { type: 'set', key: 'enabled', value: true },
+  { type: 'set', key: 'enabled', value: true, options: { ttl: 1000 } },
   { type: 'increment', key: 'counter', amount: 1 },
-  { type: 'update', key: 'profile', patch: { active: true } }
+  { type: 'decrement', key: 'counter', amount: 1 },
+  { type: 'update', key: 'profile', patch: { active: true } },
+  { type: 'delete', key: 'old' }
 ];
 
 const customAdapter: StorageAdapter = {
@@ -25,7 +37,8 @@ const customAdapter: StorageAdapter = {
   async all() { return {}; },
   async clear() {},
   async close() {},
-  async backup() { return { totalPages: 1, remainingPages: 0 }; }
+  async backup() { return { totalPages: 1, remainingPages: 0 }; },
+  async replaceAll(data) { return Object.keys(data).length; }
 };
 
 const customDb = new JetavieDB({ adapter: customAdapter });
@@ -35,12 +48,27 @@ const importResult = db.import({
   version: 1,
   data: { healthy: true }
 }, { mode: 'replace' });
-const lifecycleError: NotConnectedError | null = null;
+const setOptions: SetOptions = { ttl: 5000 };
+const adapters: StorageAdapter[] = [
+  new SQLiteAdapter({ path: ':memory:' }),
+  new JsonAdapter({ path: './data.json' }),
+  new MemoryAdapter()
+];
+const errors: JetavieError[] = [
+  new NotConnectedError(),
+  new ReadOnlyError(),
+  new UnsupportedOperationError('atomic batch operations'),
+  new CorruptDatabaseError()
+];
 
 void count;
+void decremented;
 void user;
+void collectionRows;
 void operations;
 void customDb;
 void snapshot;
 void importResult;
-void lifecycleError;
+void setOptions;
+void adapters;
+void errors;
