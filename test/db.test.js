@@ -1225,3 +1225,30 @@ test('JSON adapter can retry connect after a corrupt file is repaired', async ()
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+
+test('JSON adapter rejects malformed stored record shapes and expiry metadata', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-json-record-corrupt-'));
+  const path = join(dir, 'data.json');
+  const invalidDocuments = [
+    { missingValue: { expiresAt: null } },
+    { arrayRecord: { value: [], expiresAt: 'tomorrow' } },
+    { zeroExpiry: { value: true, expiresAt: 0 } },
+    { negativeExpiry: { value: true, expiresAt: -1 } },
+    { fractionalExpiry: { value: true, expiresAt: 1.5 } }
+  ];
+
+  try {
+    for (const document of invalidDocuments) {
+      await writeFile(path, JSON.stringify(document), 'utf8');
+      const adapter = new JsonAdapter({ path });
+      await assert.rejects(() => adapter.connect(), error =>
+        error instanceof CorruptDatabaseError && error.code === 'DB_CORRUPT_DATABASE'
+      );
+      assert.equal(adapter.connected, false);
+      await adapter.close();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
