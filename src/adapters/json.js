@@ -1,4 +1,4 @@
-import { mkdir, open, readFile, rename, rm } from 'node:fs/promises';
+import { mkdir, open, readFile, realpath, rename, rm, stat } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { CorruptDatabaseError, NotConnectedError } from '../errors.js';
@@ -250,6 +250,54 @@ export class JsonAdapter {
     const pending = this.writeQueue.then(execute);
     this.writeQueue = pending.catch(() => {});
     return pending;
+  }
+
+  async backup(destination, options = {}) {
+    this.assertConnected();
+    validatePlainObject(options, 'Backup options');
+    if (Object.keys(options).length) {
+      throw new TypeError('JSON backup does not accept adapter-specific options.');
+    }
+    if (typeof destination !== 'string' || !destination.trim()) {
+      throw new TypeError('Backup destination must be a non-empty file path.');
+    }
+
+    await this.writeQueue;
+    const target = resolve(destination);
+    await mkdir(dirname(target), { recursive: true });
+
+    const [sourceRealPath, sourceStat] = await Promise.all([
+      realpath(this.path),
+      stat(this.path)
+    ]);
+    let targetRealPath;
+    let targetStat = null;
+    try {
+      [targetRealPath, targetStat] = await Promise.all([realpath(target), stat(target)]);
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      targetRealPath = resolve(await realpath(dirname(target)), target.split(/[\\/]/).pop());
+    }
+    if (targetRealPath === sourceRealPath ||
+        (targetStat && sourceStat.dev === targetStat.dev && sourceStat.ino === targetStat.ino)) {
+      throw new TypeError('Backup destination must not be the source JSON database file or an alias of it.');
+    }
+
+    const temporary = `${target}.${process.pid}.${randomUUID()}.tmp`;
+    let handle;
+    try {
+      const payload = await readFile(this.path);
+      handle = await open(temporary, 'wx', 0o600);
+      await handle.writeFile(payload);
+      await handle.sync();
+      await handle.close();
+      handle = null;
+      await rename(temporary, target);
+      return { bytes: payload.byteLength };
+    } finally {
+      if (handle) await handle.close().catch(() => {});
+      await rm(temporary, { force: true }).catch(() => {});
+    }
   }
 
   async replaceAll(data) {
