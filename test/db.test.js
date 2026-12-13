@@ -604,21 +604,26 @@ test('sqlite online backup creates a restorable snapshot', async () => {
   }
 });
 
-test('online backup is explicitly unsupported by non-SQLite adapters', async () => {
+test('JSON backup is supported while Memory backup remains unsupported', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'jetavie-backup-adapter-'));
   try {
-    for (const adapter of ['json', 'memory']) {
-      const db = new JetavieDB({
-        adapter,
-        path: join(dir, 'database.json')
-      });
-      await db.connect();
-      await assert.rejects(() => db.backup(join(dir, 'backup.db')), error =>
-        error instanceof UnsupportedOperationError &&
-        error.code === 'DB_UNSUPPORTED_OPERATION'
-      );
-      await db.close();
-    }
+    const json = new JetavieDB({
+      adapter: 'json',
+      path: join(dir, 'database.json')
+    });
+    await json.connect();
+    await json.set('backup:test', { ok: true });
+    const result = await json.backup(join(dir, 'backup.json'));
+    assert.ok(result.bytes > 0);
+    await json.close();
+
+    const memory = new JetavieDB({ adapter: 'memory' });
+    await memory.connect();
+    await assert.rejects(() => memory.backup(join(dir, 'memory-backup.json')), error =>
+      error instanceof UnsupportedOperationError &&
+      error.code === 'DB_UNSUPPORTED_OPERATION'
+    );
+    await memory.close();
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
