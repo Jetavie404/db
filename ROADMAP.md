@@ -49,6 +49,7 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 ## Phase 4 — Adapter & Compatibility
 - [x] Dokumentasikan kontrak CRUD/batch custom adapter dan tambahkan fixture conformance untuk lifecycle, CRUD, batch, rollback, serta propagasi error.
 - [x] Validasi method wajib custom adapter saat constructor dan uji pesan error untuk method yang hilang.
+- [x] Uji fallback custom adapter untuk update/increment; dokumentasikan bahwa fallback read-modify-write tidak atomik dan tidak menjamin preservasi TTL.
 - [x] Audit read-only mode untuk semua operasi mutasi dan penolakan opsi SQLite-only pada adapter lain.
 - [x] Uji SQLite file-based dan concurrent connection.
 - [x] Tambahkan cakupan SQLite in-memory dan deteksi nilai SQLite yang korup dengan typed error.
