@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { JetavieDB, UnsupportedOperationError } from '../src/index.js';
@@ -259,3 +259,26 @@ test('SQLite online backup replaces an existing destination with the source snap
   }
 });
 
+
+
+test('database can retry JSON connect after a filesystem initialization failure', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-json-connect-retry-'));
+  const parent = join(dir, 'blocked-parent');
+  const path = join(parent, 'data.json');
+  const db = new JetavieDB({ adapter: 'json', path });
+  try {
+    await writeFile(parent, 'not a directory', 'utf8');
+    await assert.rejects(() => db.connect());
+    assert.equal(db.connected, false);
+
+    await rm(parent, { force: true });
+    await mkdir(parent);
+    await db.connect();
+    await db.set('recovered', { ok: true });
+    assert.deepEqual(await db.get('recovered'), { ok: true });
+    await db.close();
+  } finally {
+    await db.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});

@@ -39,6 +39,7 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 - [ ] Schema versioning dan migrations.
 - [x] Error classes stabil untuk lifecycle, read-only, dan unsupported atomic batch dengan error code terdokumentasi.
 - [x] Uji simulated JSON persistence failure, rollback state, dan pemulihan write queue.
+- [x] Uji retry JSON connect setelah file korup diperbaiki dan setelah kegagalan inisialisasi filesystem.
 - [x] Deteksi nilai SQLite rusak dan expiry metadata tidak valid dengan `DB_CORRUPT_DATABASE`.
 - [x] Validasi expiry metadata JSON sebagai integer milidetik positif yang aman; record rusak ditolak saat connect.
 - [x] Uji SQLite busy timeout dan retry connect setelah inisialisasi gagal.
