@@ -292,15 +292,27 @@ test('SQLite rejects corrupt expiry storage classes and malformed JSON values', 
     await db.connect();
     await db.set('bad-expiry', { safe: true });
     await db.set('bad-json', { safe: true });
+    for (const key of ['zero-expiry', 'negative-expiry', 'fractional-expiry']) {
+      await db.set(key, { safe: true });
+    }
 
     // Simulate on-disk corruption without bypassing the adapter's read path.
     db.adapter.db.prepare('UPDATE jetavie_kv SET expires_at = ? WHERE key = ?').run('not-an-integer', 'bad-expiry');
+    db.adapter.db.prepare('UPDATE jetavie_kv SET expires_at = ? WHERE key = ?').run(0, 'zero-expiry');
+    db.adapter.db.prepare('UPDATE jetavie_kv SET expires_at = ? WHERE key = ?').run(-1, 'negative-expiry');
+    db.adapter.db.prepare('UPDATE jetavie_kv SET expires_at = ? WHERE key = ?').run(1.5, 'fractional-expiry');
     db.adapter.db.prepare('UPDATE jetavie_kv SET value = ? WHERE key = ?').run('{broken', 'bad-json');
 
     await assert.rejects(
       () => db.get('bad-expiry'),
       error => error instanceof CorruptDatabaseError && error.code === 'DB_CORRUPT_DATABASE'
     );
+    for (const key of ['zero-expiry', 'negative-expiry', 'fractional-expiry']) {
+      await assert.rejects(
+        () => db.get(key),
+        error => error instanceof CorruptDatabaseError && error.code === 'DB_CORRUPT_DATABASE'
+      );
+    }
     await assert.rejects(
       () => db.get('bad-json'),
       error => error instanceof CorruptDatabaseError && error.code === 'DB_CORRUPT_DATABASE'
