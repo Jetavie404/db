@@ -43,6 +43,7 @@ Roadmap resmi pengembangan `@jetavie/db`. Item hanya ditandai selesai setelah im
 - [x] Validasi expiry metadata JSON sebagai integer milidetik positif yang aman; record rusak ditolak saat connect.
 - [x] Uji SQLite busy timeout dan retry connect setelah inisialisasi gagal.
 - [ ] Uji crash/reopen JSON, disk full, dan permission error.
+- [x] Validasi serialisasi menolak accessor, symbol key, properti non-enumerable, properti tambahan array, sparse array, dan array subclass agar tidak ada data yang hilang diam-diam atau getter yang dieksekusi.
 - [ ] Audit keamanan path, key, serialisasi, dan data corruption.
 
 ## Phase 4 — Adapter & Compatibility
