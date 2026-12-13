@@ -27,6 +27,18 @@ export class SQLiteAdapter {
     });
     this.db = connection;
     try {
+      // Reuse hot-path statements instead of preparing SQL for every key
+      // operation. The cache is bounded and lives exactly as long as this
+      // SQLite connection.
+      this.statements = {
+        get: connection.prepare('SELECT value, expires_at FROM jetavie_kv WHERE key = ?'),
+        delete: connection.prepare('DELETE FROM jetavie_kv WHERE key = ?'),
+        deleteExpired: connection.prepare("DELETE FROM jetavie_kv WHERE key = ? AND typeof(expires_at) = 'integer' AND expires_at > 0 AND expires_at <= ?"),
+        upsert: connection.prepare(`
+          INSERT INTO jetavie_kv (key, value, expires_at, updated_at) VALUES (?, ?, ?, ?)
+          ON CONFLICT(key) DO UPDATE SET value=excluded.value, expires_at=excluded.expires_at, updated_at=excluded.updated_at
+        `)
+      };
       if (!this.options.readonly) {
         connection.pragma('journal_mode = WAL');
         connection.pragma('foreign_keys = ON');
@@ -67,7 +79,7 @@ export class SQLiteAdapter {
   }
 
   readRow(key) {
-    const row = this.db.prepare('SELECT value, expires_at FROM jetavie_kv WHERE key = ?').get(key);
+    const row = this.statements.get.get(key);
     if (!row) return null;
     this.validateExpiresAt(row.expires_at, key);
     if (row.expires_at !== null && row.expires_at <= Date.now()) return null;
@@ -75,17 +87,14 @@ export class SQLiteAdapter {
   }
 
   writeRow(key, value, expiresAt = null) {
-    this.db.prepare(`
-      INSERT INTO jetavie_kv (key, value, expires_at, updated_at) VALUES (?, ?, ?, ?)
-      ON CONFLICT(key) DO UPDATE SET value=excluded.value, expires_at=excluded.expires_at, updated_at=excluded.updated_at
-    `).run(key, JSON.stringify(value), expiresAt, Date.now());
+    this.statements.upsert.run(key, JSON.stringify(value), expiresAt, Date.now());
   }
 
   async get(key) {
     this.assertConnected();
     const row = this.readRow(key);
     if (!row) {
-      if (!this.options.readonly) this.db.prepare("DELETE FROM jetavie_kv WHERE key = ? AND typeof(expires_at) = 'integer' AND expires_at > 0 AND expires_at <= ?").run(key, Date.now());
+      if (!this.options.readonly) this.statements.deleteExpired.run(key, Date.now());
       return null;
     }
     return row.value;
@@ -126,7 +135,7 @@ export class SQLiteAdapter {
         return operation.value;
       }
       if (operation.type === 'delete') {
-        this.db.prepare('DELETE FROM jetavie_kv WHERE key = ?').run(operation.key);
+        this.statements.delete.run(operation.key);
         return current !== null;
       }
       if (operation.type === 'increment') {
@@ -203,6 +212,10 @@ export class SQLiteAdapter {
   }
 
   async close() {
-    if (this.db) { this.db.close(); this.db = null; }
+    if (this.db) {
+      this.db.close();
+      this.db = null;
+      this.statements = null;
+    }
   }
 }
