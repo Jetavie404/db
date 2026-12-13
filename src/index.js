@@ -206,6 +206,9 @@ export class JetavieDB {
       throw new TypeError('Unsupported database snapshot format or version.');
     }
     validatePlainObject(snapshot.data, 'Snapshot data');
+    // Validate descriptors before Object.entries() so import never executes
+    // getters or silently drops unsupported snapshot properties.
+    assertJsonValue(snapshot.data, 'Snapshot data');
     const mode = options.mode ?? 'merge';
     if (mode !== 'merge' && mode !== 'replace') {
       throw new TypeError('Import mode must be "merge" or "replace".');
