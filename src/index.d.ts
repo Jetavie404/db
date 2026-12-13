@@ -98,6 +98,7 @@ export declare class JsonAdapter implements StorageAdapter {
   update(key: string, patch: Record<string, unknown>): Promise<unknown>;
   increment(key: string, amount?: number): Promise<number>;
   batch(operations: BatchOperation[]): Promise<unknown[]>;
+  backup(destination: string, options?: SQLiteBackupOptions): Promise<{ bytes: number }>;
   all(prefix?: string): Promise<Record<string, unknown>>;
   clear(prefix?: string): Promise<void>;
   close(): Promise<void>;
