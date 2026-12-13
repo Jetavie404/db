@@ -188,7 +188,7 @@ export class JetavieDB {
     this.assertConnected();
     validatePlainObject(options, 'Backup options');
     if (typeof this.adapter.backup !== 'function') {
-      throw new UnsupportedOperationError('SQLite online backup');
+      throw new UnsupportedOperationError('backup for this adapter');
     }
     return this.adapter.backup(destination, options);
   }
