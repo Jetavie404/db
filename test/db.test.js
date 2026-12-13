@@ -1205,3 +1205,23 @@ test('JSON replace import restores the previous store after persistence failure'
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('JSON adapter can retry connect after a corrupt file is repaired', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-json-retry-corrupt-'));
+  const path = join(dir, 'data.json');
+  const adapter = new JsonAdapter({ path });
+  try {
+    await writeFile(path, '[]', 'utf8');
+    await assert.rejects(() => adapter.connect(), error =>
+      error instanceof CorruptDatabaseError && error.code === 'DB_CORRUPT_DATABASE'
+    );
+    assert.equal(adapter.connected, false);
+
+    await writeFile(path, JSON.stringify({ recovered: { value: { ok: true }, expiresAt: null } }), 'utf8');
+    await adapter.connect();
+    assert.deepEqual(await adapter.get('recovered'), { ok: true });
+    await adapter.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
