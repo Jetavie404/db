@@ -1145,3 +1145,44 @@ test('batch rejects extra and symbol properties on the operation list', async ()
     await db.close();
   }
 });
+
+
+test('JSON replace import restores the previous store after persistence failure', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-import-rollback-'));
+  const path = join(dir, 'rollback.json');
+  const db = new JetavieDB({ adapter: 'json', path });
+  try {
+    await db.connect();
+    await db.set('keep', { stable: true });
+    await db.set('remove', true);
+    const adapter = db.adapter;
+    const persist = adapter.persist.bind(adapter);
+    let fail = true;
+    adapter.persist = async () => {
+      if (fail) throw new Error('simulated import persistence failure');
+      return persist();
+    };
+
+    await assert.rejects(
+      () => db.import({
+        format: '@jetavie/db',
+        version: 1,
+        data: { replacement: { ready: true } }
+      }, { mode: 'replace' }),
+      /simulated import persistence failure/
+    );
+    assert.deepEqual(await db.all(), { keep: { stable: true }, remove: true });
+
+    fail = false;
+    await db.set('after-failure', true);
+    assert.equal(await db.get('after-failure'), true);
+    assert.deepEqual(await db.all(), {
+      keep: { stable: true },
+      remove: true,
+      'after-failure': true
+    });
+  } finally {
+    await db.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
