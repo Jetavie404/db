@@ -1,7 +1,7 @@
 import test from 'node:test';
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
-import { link, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { link, mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { JetavieDB, UnsupportedOperationError, CorruptDatabaseError } from '../src/index.js';
@@ -518,6 +518,46 @@ test('JSON startup recovers the last committed snapshot and ignores an interrupt
     await reopened.close();
   } finally {
     if (db) await db.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+
+test('JSON atomic rename failure cleans temporary files, rolls back, and recovers the write queue', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jetavie-json-rename-failure-'));
+  const path = join(dir, 'data.json');
+  const db = new JetavieDB({ adapter: 'json', path });
+  try {
+    await db.connect();
+    await db.set('committed', { version: 1 });
+
+    // Replacing a directory with a file fails on supported platforms. This
+    // exercises the real persist() rename path without mocking filesystem APIs.
+    await rm(path);
+    await mkdir(path);
+    await assert.rejects(
+      () => db.set('uncommitted', { version: 2 })
+    );
+
+    assert.deepEqual(await db.get('committed'), { version: 1 });
+    assert.equal(await db.get('uncommitted'), null);
+    assert.deepEqual(await readdir(dir), ['data.json']);
+
+    await rm(path, { recursive: true });
+    await db.set('after-recovery', true);
+    await db.close();
+
+    const reopened = new JetavieDB({ adapter: 'json', path });
+    await reopened.connect();
+    try {
+      assert.deepEqual(await reopened.get('committed'), { version: 1 });
+      assert.equal(await reopened.get('uncommitted'), null);
+      assert.equal(await reopened.get('after-recovery'), true);
+    } finally {
+      await reopened.close();
+    }
+  } finally {
+    await db.close();
     await rm(dir, { recursive: true, force: true });
   }
 });
